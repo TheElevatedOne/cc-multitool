@@ -470,7 +470,7 @@ mod tests {
             &json!({"statusLine": {"type": "command", "command": "~/.claude/statusline.sh"}})
         ));
         for program in [PROGRAM, "/home/my name/cc-multitool"] {
-            let settings = json!({"statusLine": status_line(program, Path::new("/home/me"))});
+            let settings = json!({"statusLine": status_line(program, Path::new("/home/somebody"))});
             assert!(status_line_on(&settings), "{program}");
             assert_eq!(programs(&settings), ids(&[program]));
         }
