@@ -10,6 +10,7 @@
 - Changed: plugins that need a newer Claude Code wait for it, instead of failing. `cc-multitool update` adds them later.
 - Fixed: `cc-multitool update` gives Claude Code the new version of a plugin that is on. It kept the old one before.
 - Fixed: `cc-multitool uninstall` no longer ends with "New sessions of Claude Code use it".
+- Fixed: `/clean` declares what it remembers, as the check of newer Claude Code versions wants it.
 
 ## 0.1.0
 

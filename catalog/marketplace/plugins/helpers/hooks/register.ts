@@ -6,6 +6,9 @@ import type { AgentInfo, AgentSpawnInput, EngineInterface, Register } from 'clau
 // Claude gets the rules when it is switched on, and again whenever a conversation starts or was compacted. Only the
 // main conversation gets them. The number is not left to the rules: a helper too many is refused, and so are helpers
 // of helpers.
+//
+// Typed while Claude works, the rules go beside the result of its next tool call, as hook context. A row from
+// `$.session.append` goes out as a note of a plugin and not of the user: Haiku took one for a trick and ignored it.
 
 const MOST = 3
 
@@ -38,6 +41,10 @@ const isWorking = (agent: AgentInfo) =>
 
 // The calls of the Agent tool. A skill can start an agent of its own, that one is no helper.
 const calls = new Set<string>()
+
+// Whether the main conversation works, and what it has to read as soon as possible.
+let isBusy = false
+let news: string | undefined
 
 async function project($: EngineInterface) {
   return (await $.session.repo())?.root ?? (await $.session.root())
@@ -109,35 +116,58 @@ export const register: Register = on => {
   })
 
   on('command.run', { command: 'helpers' }, async ($, e) => {
-    const say = (...text: string[]) => ({ text: text.filter(Boolean).join(' '), isTextDisplayOnly: true as const })
     const before = await allowed($)
     const working = await helpers($)
     const word = e.args.trim().toLowerCase()
     const wanted = word === 'on' ? before || MOST : word === 'off' ? 0 : word === '' ? before : Number(word)
     if (!Number.isInteger(wanted) || wanted < 0 || wanted > MOST) {
-      return say(`/helpers on, /helpers off, or a number up to ${MOST}`)
+      return { text: `/helpers on, /helpers off, or a number up to ${MOST}`, isTextDisplayOnly: true }
     }
+    let context: string[] = []
     if (wanted !== before) {
       await allow($, wanted)
-      const text = wanted === 0 ? OVER : rules(wanted)
-      await $.session.append({ message: { type: 'user', content: [{ type: 'text', text }] } })
+      context = [wanted === 0 ? OVER : rules(wanted)]
+      if (isBusy) news = `The user typed \`/helpers ${word}\` while you work. It holds from here on.\n\n${context[0]}`
     }
     const now = working.length > 0 ? `Working now: ${names(working)}.` : ''
-    if (wanted === 0) {
-      return say('Several agents are off in this project.', now, word === 'off' ? '' : '/helpers on allows them.')
-    }
+    const says =
+      wanted === 0
+        ? ['Several agents are off in this project.', now, word === 'off' ? '' : '/helpers on allows them.']
+        : [
+            `Several agents are on in this project: each session with up to ${many(wanted)}.`,
+            now,
+            `Your limits are used up to ${wanted + 1} times as fast. /helpers off ends it.`,
+          ]
 
-    return say(
-      `Several agents are on in this project: each session with up to ${many(wanted)}.`,
-      now,
-      `Your limits are used up to ${wanted + 1} times as fast. /helpers off ends it.`,
-    )
+    return { text: says.filter(Boolean).join(' '), context, isTextDisplayOnly: true }
   })
 
-  on('tool.call', { tool: 'Agent' }, ($, e, next) => {
-    calls.add(e.tool_use_id)
+  on('turn.start', ($, e, next) => {
+    if (e.agentId === undefined) isBusy = true
 
     return next(e)
+  })
+
+  // What was not read by then is in the conversation: the answer of the command holds it too.
+  on('turn.complete', ($, e, next) => {
+    if (e.agentId === undefined) {
+      isBusy = false
+      news = undefined
+    }
+
+    return next(e)
+  })
+
+  on('tool.call', async ($, e, next) => {
+    if (e.tool === 'Agent') calls.add(e.tool_use_id)
+    const result = await next(e)
+    // An agent's call, a plugin's own call, a refused one and one that Esc stopped carry nothing to the model.
+    if (news === undefined || e.agentId !== undefined || next.origin.plugin !== 'engine') return result
+    if (result.deny !== undefined || next.signal.aborted) return result
+    const text = news
+    news = undefined
+
+    return { ...result, context: [...(result.context ?? []), text] }
   })
 
   on('agent.spawn', ($, e, next) =>

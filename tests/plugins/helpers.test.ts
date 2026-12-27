@@ -1,9 +1,9 @@
 import type { AgentInfo, AgentSpawnInput, On } from 'claude-code'
 import { expect, mock, test } from 'claude-code/testing'
 
-// Claude Code beneath the plugin: a project, its agents, and what is appended to the conversation.
+// Claude Code beneath the plugin: a project and its agents.
 function play(on: On, root = '/work/lamp') {
-  const seen = { agents: [] as AgentInfo[], rows: mock.session(on), root }
+  const seen = { agents: [] as AgentInfo[], root }
   mock.store(on)
   on('command.register', () => ({ value: { command: 'helpers' } }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
@@ -11,6 +11,8 @@ function play(on: On, root = '/work/lamp') {
   on('agent.list', () => ({ value: seen.agents }))
   on('classic.SessionStart', () => ({}))
   on('tool.call', () => ({ result: {} }))
+  on('turn.start', (_, e) => ({ turnId: e.turnId }))
+  on('turn.complete', () => ({ text: '' }))
   on('agent.spawn', (_, e) => {
     const agentId = `a${seen.agents.length + 1}`
     const info = { id: agentId, description: e.description, type: e.subagentType, kind: 'local_agent', status: 'running' }
@@ -44,31 +46,46 @@ async function start($: Kit, description: string, more: Partial<AgentSpawnInput>
   } as never)) as { agentId?: string; deny?: string }
 }
 
-const texts = (seen: ReturnType<typeof play>) =>
-  seen.rows.appended().map(row => (row.message.content[0] as { text: string }).text)
-
 test('off from the start: no rules, and agents are left alone', async ($, on) => {
-  const seen = play(on)
+  play(on)
   expect((await $.classic.SessionStart({ source: 'startup' })).additionalContext ?? []).toEqual([])
   for (const name of ['one', 'two', 'three', 'four']) expect((await start($, name)).deny).toBeUndefined()
-  expect((await command($, '')).text).toContain('off in this project')
-  expect(texts(seen)).toEqual([])
+  const said = await command($, '')
+  expect(said.text).toContain('off in this project')
+  expect(said.context).toEqual([])
 })
 
 test('/helpers on: the rules at once, and again with every new conversation', async ($, on) => {
-  const seen = play(on)
+  play(on)
   const said = await command($, 'on')
   expect(said.text).toContain('up to 3 helpers')
   expect(said.text).toContain('up to 4 times as fast')
-  expect(texts(seen)).toHaveLength(1)
-  expect(texts(seen)[0]).toContain('up to 3 helpers at the same time')
+  expect(said.context).toHaveLength(1)
+  expect(said.context?.[0]).toContain('up to 3 helpers at the same time')
   for (const source of ['startup', 'resume', 'clear', 'compact'] as const) {
     const { additionalContext } = await $.classic.SessionStart({ source })
     expect(additionalContext).toHaveLength(1)
   }
   // typed again: nothing new for Claude
-  await command($, 'on')
-  expect(texts(seen)).toHaveLength(1)
+  expect((await command($, 'on')).context).toEqual([])
+})
+
+test('typed while Claude works: the rules come with the result of its next tool call, once', async ($, on) => {
+  play(on)
+  const bash = (more = {}) => $.tool.call({ tool: 'Bash', command: 'ls', ...more } as never)
+  await $.turn.start({ turnId: 't', text: 'x' } as never)
+  await command($, '2')
+  expect((await bash({ agentId: 'a1' })).context ?? []).toEqual([])
+  const { context } = await bash()
+  expect(context).toHaveLength(1)
+  expect(context?.[0]).toContain('The user typed `/helpers 2` while you work')
+  expect(context?.[0]).toContain('up to 2 helpers at the same time')
+  expect((await bash()).context ?? []).toEqual([])
+
+  // The turn ended without another call: then the command's own answer is what Claude reads.
+  await command($, 'off')
+  await $.turn.complete({ turnId: 't', reason: 'answer', answer: '' } as never)
+  expect((await bash()).context ?? []).toEqual([])
 })
 
 test('it holds for one project', async ($, on) => {
@@ -105,16 +122,18 @@ test('a helper starts no helpers, but may read a web page', async ($, on) => {
 })
 
 test('/helpers off: Claude is told, and nothing is refused any more', async ($, on) => {
-  const seen = play(on)
+  play(on)
   await command($, '2')
-  await command($, 'off')
-  expect(texts(seen).at(-1)).toContain('switched off')
+  expect((await command($, 'off')).context?.[0]).toContain('switched off')
   for (const name of ['one', 'two', 'three', 'four']) expect((await start($, name)).deny).toBeUndefined()
   expect((await $.classic.SessionStart({ source: 'compact' })).additionalContext ?? []).toEqual([])
 })
 
 test('other words and numbers change nothing', async ($, on) => {
-  const seen = play(on)
-  for (const word of ['4', '-1', 'yes', '1.5']) expect((await command($, word)).text).toContain('/helpers on')
-  expect(texts(seen)).toEqual([])
+  play(on)
+  for (const word of ['4', '-1', 'yes', '1.5']) {
+    const said = await command($, word)
+    expect(said.text).toContain('/helpers on')
+    expect(said.context).toBeUndefined()
+  }
 })
