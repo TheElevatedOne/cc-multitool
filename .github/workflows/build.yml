@@ -167,7 +167,8 @@ jobs:
 
       - name: Test
         run: |
-          make test
+          # The libraries are built already for the program itself.
+          cargo test --workspace --release --locked
           file target/release/cc-multitool
 
       - name: Round trip
@@ -218,7 +219,7 @@ jobs:
         run: cargo clippy --workspace --all-targets --release --locked
 
       - name: Test
-        run: cargo test --workspace --locked
+        run: cargo test --workspace --release --locked
 
       - name: Round trip
         shell: bash

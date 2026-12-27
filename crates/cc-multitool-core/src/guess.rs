@@ -2,22 +2,32 @@
 
 use crate::{details::Details, files, paths::Paths};
 use serde_json::Value;
-use std::{collections::BTreeMap, path::Path};
+use std::{collections::BTreeMap, fs, path::Path};
 
-/// Folders people keep their projects in.
-const USUAL: [&str; 11] = [
+/// Folders people keep their projects in, however they are capitalised.
+const USUAL: [&str; 9] = [
     "projects",
-    "Projects",
     "code",
-    "Code",
     "dev",
-    "Developer",
+    "developer",
     "src",
     "git",
     "repos",
     "workspace",
     "work",
 ];
+
+/// The folder in `dir` that has the first of these names, written the way it is on the disk.
+fn folder(dir: &Path, names: &[&str]) -> Option<String> {
+    let all: Vec<String> = fs::read_dir(dir)
+        .ok()?
+        .flatten()
+        .filter(|entry| entry.path().is_dir())
+        .map(|entry| entry.file_name().to_string_lossy().into_owned())
+        .collect();
+    let named = |name: &&str| all.iter().find(|n| n.to_lowercase() == **name).cloned();
+    names.iter().find_map(named)
+}
 
 /// Values for fields, as far as this computer says something about them.
 pub fn all(paths: &Paths) -> Details {
@@ -41,11 +51,11 @@ pub fn all(paths: &Paths) -> Details {
     );
     let dirs = files::read(&settings.join("user-dirs.dirs")).unwrap_or_default();
     let pictures = user_dir(&dirs, "PICTURES", paths).unwrap_or_else(|| "~/Pictures".into());
-    let screenshots = ["Screenshots", "screenshots"]
-        .iter()
-        .map(|name| format!("{pictures}/{name}"))
-        .find(|dir| paths.expand(dir).is_dir());
-    put("screenshots_dir", screenshots);
+    let screenshots = folder(&paths.expand(&pictures), &["screenshots"]);
+    put(
+        "screenshots_dir",
+        screenshots.map(|name| format!("{pictures}/{name}")),
+    );
     let videos = user_dir(&dirs, "VIDEOS", paths).unwrap_or_else(|| {
         if cfg!(target_os = "macos") {
             "~/Movies"
@@ -90,12 +100,7 @@ fn projects(paths: &Paths) -> Option<String> {
         .max_by_key(|(_, n)| *n)
         .filter(|(_, n)| *n > 1);
     most.map(|(name, _)| name)
-        .or_else(|| {
-            USUAL
-                .iter()
-                .find(|name| paths.home.join(name).is_dir())
-                .map(|name| name.to_string())
-        })
+        .or_else(|| folder(&paths.home, &USUAL))
         .map(|name| format!("~/{name}"))
 }
 

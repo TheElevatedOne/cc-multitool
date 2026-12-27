@@ -52,9 +52,11 @@ same() {
 }
 claude_d() { echo "$HOME/.claude/claude.d/$1.md"; }
 
-# Claude Code, for the commands /info and /clean. A script cannot play it on Windows.
+# Claude Code, for the commands /info and /clean.
 mkdir "$dir/fake"
-if [ -z "$windows" ]; then
+if [ -n "$windows" ]; then
+  printf '@"%s" "%s" claude %%*\r\n' "$(cygpath -w "$python")" "$(cygpath -w "$here/stand-ins.py")" > "$dir/fake/claude.cmd"
+else
   printf '#!/bin/sh\nexec "%s" "%s/stand-ins.py" claude "$@"\n' "$python" "$here" > "$dir/fake/claude"
   printf '#!/bin/sh\necho "tmux 3.5a"\n' > "$dir/fake/tmux"
   chmod +x "$dir/fake/claude" "$dir/fake/tmux"
@@ -76,13 +78,7 @@ for profile in recommended minimal theelevatedone empty; do
   picture > "$dir/before"
   cc install --profile "$profile" --dry-run
   same "dry run"
-  if [ -n "$windows" ]; then
-    # Without Claude Code its commands cannot be added, everything else can.
-    "$bin" install --profile "$profile" --yes > "$dir/out" 2>&1 || true
-    "$bin" disable command/info command/clean --yes > "$dir/out" 2>&1 || true
-  else
-    cc install --profile "$profile" --yes
-  fi
+  cc install --profile "$profile" --yes
   cc doctor
   cc list --on
   cc install --profile "$profile" --yes
@@ -111,12 +107,10 @@ alone list --on
 has "$dir/out" "command/info"
 alone enable command/info --yes
 has "$dir/out" "Nothing to do"
-if [ -z "$windows" ]; then
-  cc update --yes
-  has "$HOME/.claude/settings.json" "info@cc-multitool"
-  cc update --yes
-  has "$dir/out" "Nothing to do"
-fi
+cc update --yes
+has "$HOME/.claude/settings.json" "info@cc-multitool"
+cc update --yes
+has "$dir/out" "Nothing to do"
 cc uninstall --purge --yes
 same "without Claude Code"
 
