@@ -6,12 +6,26 @@ use std::{collections::BTreeMap, path::Path};
 
 /// Folders people keep their projects in.
 const USUAL: [&str; 11] = [
-    "projects", "Projects", "code", "Code", "dev", "Developer", "src", "git", "repos", "workspace", "work",
+    "projects",
+    "Projects",
+    "code",
+    "Code",
+    "dev",
+    "Developer",
+    "src",
+    "git",
+    "repos",
+    "workspace",
+    "work",
 ];
 
 /// Values for fields, as far as this computer says something about them.
 pub fn all(paths: &Paths) -> Details {
-    let settings = paths.config.parent().map(Path::to_path_buf).unwrap_or_default();
+    let settings = paths
+        .config
+        .parent()
+        .map(Path::to_path_buf)
+        .unwrap_or_default();
     let mut out = Details::new();
     let mut put = |key: &str, value: Option<String>| {
         if let Some(value) = value {
@@ -21,9 +35,9 @@ pub fn all(paths: &Paths) -> Details {
     put("projects_dir", projects(paths));
     put(
         "github_user",
-        ["gh", "GitHub CLI"].iter().find_map(|dir| {
-            github_user(&files::read(&settings.join(dir).join("hosts.yml"))?)
-        }),
+        ["gh", "GitHub CLI"]
+            .iter()
+            .find_map(|dir| github_user(&files::read(&settings.join(dir).join("hosts.yml"))?)),
     );
     let dirs = files::read(&settings.join("user-dirs.dirs")).unwrap_or_default();
     let pictures = user_dir(&dirs, "PICTURES", paths).unwrap_or_else(|| "~/Pictures".into());
@@ -33,7 +47,12 @@ pub fn all(paths: &Paths) -> Details {
         .find(|dir| paths.expand(dir).is_dir());
     put("screenshots_dir", screenshots);
     let videos = user_dir(&dirs, "VIDEOS", paths).unwrap_or_else(|| {
-        if cfg!(target_os = "macos") { "~/Movies" } else { "~/Videos" }.into()
+        if cfg!(target_os = "macos") {
+            "~/Movies"
+        } else {
+            "~/Videos"
+        }
+        .into()
     });
     put(
         "recordings_dir",
@@ -49,7 +68,11 @@ fn projects(paths: &Paths) -> Option<String> {
         .and_then(|text| serde_json::from_str(&text).ok())
         .unwrap_or_default();
     let mut count: BTreeMap<String, usize> = BTreeMap::new();
-    for path in known["projects"].as_object().into_iter().flat_map(|p| p.keys()) {
+    for path in known["projects"]
+        .as_object()
+        .into_iter()
+        .flat_map(|p| p.keys())
+    {
         let Ok(below) = Path::new(path).strip_prefix(&paths.home) else {
             continue;
         };
@@ -83,7 +106,8 @@ fn github_user(hosts: &str) -> Option<String> {
         if !line.starts_with(char::is_whitespace) {
             here = line.trim_end() == "github.com:";
         } else if here && let Some(user) = line.trim().strip_prefix("user:") {
-            return Some(user.trim().trim_matches(['"', '\'']).to_string()).filter(|u| !u.is_empty());
+            return Some(user.trim().trim_matches(['"', '\'']).to_string())
+                .filter(|u| !u.is_empty());
         }
     }
     None

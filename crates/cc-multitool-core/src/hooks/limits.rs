@@ -138,10 +138,7 @@ fn wait(here: &Here, call: &Call) -> Result<Answer> {
         return Ok(Answer::Nothing);
     };
     // One of these is enough for a session, however often it ends a turn meanwhile.
-    let file = here
-        .paths
-        .sessions()
-        .join(format!("{}.wait", call.session));
+    let file = here.paths.sessions().join(format!("{}.wait", call.session));
     let lock = File::create(&file)?;
     if lock.try_lock().is_err() {
         return Ok(Answer::Nothing);
@@ -213,8 +210,14 @@ mod tests {
         assert_eq!(home.call("usage-week", start.clone()), Answer::Nothing);
         usage(&home, "week", 75, now() + 3 * 86400);
         assert!(matches!(home.call("usage-week", start), Answer::Context(t) if t.contains("75%")));
-        assert!(matches!(home.call("usage-week", prompt.clone()), Answer::Block(_)));
-        assert!(matches!(home.call("usage-week", tool("Bash")), Answer::Refuse(_)));
+        assert!(matches!(
+            home.call("usage-week", prompt.clone()),
+            Answer::Block(_)
+        ));
+        assert!(matches!(
+            home.call("usage-week", tool("Bash")),
+            Answer::Refuse(_)
+        ));
         assert_eq!(home.call("usage-week", tool("TaskStop")), Answer::Nothing);
         usage(&home, "week", 90, now() + 23 * 3600);
         assert_eq!(home.call("usage-week", prompt.clone()), Answer::Nothing);
@@ -227,11 +230,12 @@ mod tests {
         let mut home = home();
         usage(&home, "week", 99, now() + 3 * 86400);
         home.config.usage.exempt = vec!["~/general".into()];
-        let prompt = |cwd: &str| {
-            json!({"hook_event_name": "UserPromptSubmit", "cwd": home.paths.home.join(cwd)})
-        };
+        let prompt = |cwd: &str| json!({"hook_event_name": "UserPromptSubmit", "cwd": home.paths.home.join(cwd)});
         assert_eq!(home.call("usage-week", prompt("general")), Answer::Nothing);
-        assert!(matches!(home.call("usage-week", prompt("other")), Answer::Block(_)));
+        assert!(matches!(
+            home.call("usage-week", prompt("other")),
+            Answer::Block(_)
+        ));
     }
 
     #[test]
@@ -240,10 +244,15 @@ mod tests {
         usage(&home, "session", 94, now() + 3600);
         assert_eq!(home.call("usage-session", tool("Bash")), Answer::Nothing);
         usage(&home, "session", 95, now() + 3600);
-        assert!(matches!(home.call("usage-session", tool("Bash")), Answer::Context(t) if t.contains("PROGRESS.md")));
+        assert!(
+            matches!(home.call("usage-session", tool("Bash")), Answer::Context(t) if t.contains("PROGRESS.md"))
+        );
         assert_eq!(home.call("usage-session", tool("Bash")), Answer::Nothing);
         usage(&home, "session", 99, now() + 3600);
-        assert!(matches!(home.call("usage-session", tool("Bash")), Answer::Refuse(_)));
+        assert!(matches!(
+            home.call("usage-session", tool("Bash")),
+            Answer::Refuse(_)
+        ));
         let notes = json!({"hook_event_name": "PreToolUse", "tool_name": "Write",
             "tool_input": {"file_path": "/tmp/claude-1/x/PROGRESS.md"}});
         assert_eq!(home.call("usage-session", notes), Answer::Nothing);
@@ -262,14 +271,24 @@ mod tests {
             paths: &home.paths,
             config: &home.config,
         };
-        here.remember("s1", |m| m.paused = Some(now() - GRACE)).unwrap();
-        assert!(matches!(home.call("usage-session", stop.clone()), Answer::Wake(t) if t.contains("go on")));
+        here.remember("s1", |m| m.paused = Some(now() - GRACE))
+            .unwrap();
+        assert!(
+            matches!(home.call("usage-session", stop.clone()), Answer::Wake(t) if t.contains("go on"))
+        );
         assert_eq!(home.call("usage-session", stop.clone()), Answer::Nothing);
         // The user went on before.
-        here.remember("s1", |m| m.paused = Some(now() + 3600)).unwrap();
-        home.call("usage-session", json!({"hook_event_name": "UserPromptSubmit"}));
+        here.remember("s1", |m| m.paused = Some(now() + 3600))
+            .unwrap();
+        home.call(
+            "usage-session",
+            json!({"hook_event_name": "UserPromptSubmit"}),
+        );
         usage(&home, "session", 10, now() + 3600);
-        home.call("usage-session", json!({"hook_event_name": "UserPromptSubmit"}));
+        home.call(
+            "usage-session",
+            json!({"hook_event_name": "UserPromptSubmit"}),
+        );
         assert_eq!(home.call("usage-session", stop), Answer::Nothing);
     }
 }

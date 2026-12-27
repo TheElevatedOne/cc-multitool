@@ -10,7 +10,9 @@ fn is_word(c: char) -> bool {
 
 const PUNCTUATION: &str = ";&|()<>`";
 const WHITESPACE: &str = " \t\r\n";
-const KEYWORDS: [&str; 13] = ["then", "do", "else", "elif", "if", "while", "until", "!", "{", "}", "fi", "done", "esac"];
+const KEYWORDS: [&str; 13] = [
+    "then", "do", "else", "elif", "if", "while", "until", "!", "{", "}", "fi", "done", "esac",
+];
 
 /// The simple commands of a shell command line.
 pub fn split(command: &str) -> Vec<Vec<String>> {
@@ -22,11 +24,15 @@ pub fn split(command: &str) -> Vec<Vec<String>> {
             skip = false;
         } else if is_redirection(&word) {
             // A redirection and its target are no arguments, and neither is the `2` of `2>`.
-            if now.last().is_some_and(|last| last.len() == 1 && last.as_bytes()[0].is_ascii_digit()) {
+            if now
+                .last()
+                .is_some_and(|last| last.len() == 1 && last.as_bytes()[0].is_ascii_digit())
+            {
                 now.pop();
             }
             skip = true;
-        } else if word.chars().all(|c| ";&|()`\n".contains(c)) || KEYWORDS.contains(&word.as_str()) {
+        } else if word.chars().all(|c| ";&|()`\n".contains(c)) || KEYWORDS.contains(&word.as_str())
+        {
             out.push(std::mem::take(&mut now));
         } else {
             now.push(word);
@@ -73,11 +79,18 @@ fn heredoc(text: &str) -> Option<(&str, usize)> {
         at += 1;
     }
     at += text[at..].len() - text[at..].trim_start().len();
-    let quote = text[at..].chars().next().filter(|c| *c == '\'' || *c == '"');
+    let quote = text[at..]
+        .chars()
+        .next()
+        .filter(|c| *c == '\'' || *c == '"');
     if quote.is_some() {
         at += 1;
     }
-    let tag_len: usize = text[at..].chars().take_while(|c| is_word(*c)).map(char::len_utf8).sum();
+    let tag_len: usize = text[at..]
+        .chars()
+        .take_while(|c| is_word(*c))
+        .map(char::len_utf8)
+        .sum();
     if tag_len == 0 {
         return None;
     }
@@ -196,19 +209,18 @@ fn lex(text: &str) -> Option<Vec<String>> {
                         Some(c) => token.push(c),
                     }
                 }
-                State::Escape => match next {
-                    None => return None,
-                    Some(c) => {
-                        // Within quotes only the quote and the backslash can be escaped.
-                        if let State::Quote(quote) = back {
-                            if c != '\\' && c != quote {
-                                token.push('\\');
-                            }
-                        }
-                        token.push(c);
-                        state = back;
+                State::Escape => {
+                    let c = next?;
+                    // Within quotes only the quote and the backslash can be escaped.
+                    if let State::Quote(quote) = back
+                        && c != '\\'
+                        && c != quote
+                    {
+                        token.push('\\');
                     }
-                },
+                    token.push(c);
+                    state = back;
+                }
                 State::Word | State::Punctuation => match next {
                     None => {
                         state = State::End;
@@ -268,25 +280,46 @@ mod tests {
     }
 
     fn v(words: &[&[&str]]) -> Vec<Vec<String>> {
-        words.iter().map(|segment| segment.iter().map(|w| w.to_string()).collect()).collect()
+        words
+            .iter()
+            .map(|segment| segment.iter().map(|w| w.to_string()).collect())
+            .collect()
     }
 
     #[test]
     fn separators() {
-        assert_eq!(s("cd build && make -j8; ls | wc -l"), v(&[&["cd", "build"], &["make", "-j8"], &["ls"], &["wc", "-l"]]));
+        assert_eq!(
+            s("cd build && make -j8; ls | wc -l"),
+            v(&[&["cd", "build"], &["make", "-j8"], &["ls"], &["wc", "-l"]])
+        );
         assert_eq!(s("a || b & c"), v(&[&["a"], &["b"], &["c"]]));
         assert_eq!(s("make\nninja"), v(&[&["make"], &["ninja"]]));
         assert_eq!(s("(cd x; make)"), v(&[&["cd", "x"], &["make"]]));
-        assert_eq!(s("if true; then make; else ninja; fi"), v(&[&["true"], &["make"], &["ninja"]]));
-        assert_eq!(s("for f in a b; do cargo build; done"), v(&[&["for", "f", "in", "a", "b"], &["cargo", "build"]]));
+        assert_eq!(
+            s("if true; then make; else ninja; fi"),
+            v(&[&["true"], &["make"], &["ninja"]])
+        );
+        assert_eq!(
+            s("for f in a b; do cargo build; done"),
+            v(&[&["for", "f", "in", "a", "b"], &["cargo", "build"]])
+        );
     }
 
     #[test]
     fn quotes_and_escapes() {
-        assert_eq!(s(r#"echo "a b" 'c d' e\ f"#), v(&[&["echo", "a b", "c d", "e f"]]));
-        assert_eq!(s(r#"echo "a \"b\" \$c \n""#), v(&[&["echo", r#"a "b" \$c \n"#]]));
+        assert_eq!(
+            s(r#"echo "a b" 'c d' e\ f"#),
+            v(&[&["echo", "a b", "c d", "e f"]])
+        );
+        assert_eq!(
+            s(r#"echo "a \"b\" \$c \n""#),
+            v(&[&["echo", r#"a "b" \$c \n"#]])
+        );
         assert_eq!(s("echo 'make; ninja'"), v(&[&["echo", "make; ninja"]]));
-        assert_eq!(s("bash -c 'cargo build && cargo test'"), v(&[&["bash", "-c", "cargo build && cargo test"]]));
+        assert_eq!(
+            s("bash -c 'cargo build && cargo test'"),
+            v(&[&["bash", "-c", "cargo build && cargo test"]])
+        );
         assert_eq!(s("make \\\n  all"), v(&[&["make", "all"]]));
         // An empty word ends the command, as it has nothing to start.
         assert_eq!(s("a '' b"), v(&[&["a"], &["b"]]));
@@ -298,35 +331,59 @@ mod tests {
         assert_eq!(s("make 2>/dev/null all"), v(&[&["make", "all"]]));
         assert_eq!(s("make &> log all"), v(&[&["make", "all"]]));
         assert_eq!(s("sort < in >> out"), v(&[&["sort"]]));
-        assert_eq!(s("cargo build 2>&1 | tail -5"), v(&[&["cargo", "build"], &["tail", "-5"]]));
+        assert_eq!(
+            s("cargo build 2>&1 | tail -5"),
+            v(&[&["cargo", "build"], &["tail", "-5"]])
+        );
     }
 
     #[test]
     fn comments() {
         assert_eq!(s("make # cargo build\nninja"), v(&[&["make"], &["ninja"]]));
         assert_eq!(s("# only a comment"), v(&[]));
-        assert_eq!(s("echo '# no comment' x"), v(&[&["echo", "# no comment", "x"]]));
+        assert_eq!(
+            s("echo '# no comment' x"),
+            v(&[&["echo", "# no comment", "x"]])
+        );
     }
 
     #[test]
     fn heredocs_are_taken_out() {
-        assert_eq!(s("cat <<EOF > file\ncargo build\nEOF\nmake"), v(&[&["cat"], &["make"]]));
-        assert_eq!(s("python3 - <<'PY'\nimport os\nos.system('make')\nPY"), v(&[&["python3", "-"]]));
-        assert_eq!(s("cat <<-\"END\"\n\tgradle build\n\tEND\nninja"), v(&[&["cat"], &["ninja"]]));
+        assert_eq!(
+            s("cat <<EOF > file\ncargo build\nEOF\nmake"),
+            v(&[&["cat"], &["make"]])
+        );
+        assert_eq!(
+            s("python3 - <<'PY'\nimport os\nos.system('make')\nPY"),
+            v(&[&["python3", "-"]])
+        );
+        assert_eq!(
+            s("cat <<-\"END\"\n\tgradle build\n\tEND\nninja"),
+            v(&[&["cat"], &["ninja"]])
+        );
         // Without its end it is no heredoc.
         assert_eq!(s("cat <<EOF\nmake"), v(&[&["cat"], &["make"]]));
     }
 
     #[test]
     fn command_substitution_outside_of_quotes_is_split() {
-        assert_eq!(s("echo $(cargo build)"), v(&[&["echo", "$"], &["cargo", "build"]]));
+        assert_eq!(
+            s("echo $(cargo build)"),
+            v(&[&["echo", "$"], &["cargo", "build"]])
+        );
         assert_eq!(s("x=`make all`"), v(&[&["x="], &["make", "all"]]));
-        assert_eq!(s("echo \"$(cargo build)\""), v(&[&["echo", "$(cargo build)"]]));
+        assert_eq!(
+            s("echo \"$(cargo build)\""),
+            v(&[&["echo", "$(cargo build)"]])
+        );
     }
 
     #[test]
     fn open_quotes_fall_back_to_a_rough_split() {
-        assert_eq!(s("echo 'open; make all"), v(&[&["echo", "'open"], &["make", "all"]]));
+        assert_eq!(
+            s("echo 'open; make all"),
+            v(&[&["echo", "'open"], &["make", "all"]])
+        );
         assert_eq!(s("make \\"), v(&[&["make", "\\"]]));
     }
 }

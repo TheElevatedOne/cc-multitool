@@ -58,7 +58,11 @@ fn program(id: &str) -> Result<&'static Program> {
 /// Where a program is: ours, or somebody else's.
 fn found(paths: &Paths, name: &str) -> Option<PathBuf> {
     let own = paths.bin().join(name);
-    if own.is_file() { Some(own) } else { which(name) }
+    if own.is_file() {
+        Some(own)
+    } else {
+        which(name)
+    }
 }
 
 fn service_file(paths: &Paths) -> PathBuf {
@@ -187,13 +191,7 @@ fn download(url: &str) -> Result<Vec<u8>> {
         .get(url)
         .header("User-Agent", crate::paths::NAME)
         .call()
-        .and_then(|mut answer| {
-            answer
-                .body_mut()
-                .with_config()
-                .limit(LARGEST)
-                .read_to_vec()
-        })
+        .and_then(|mut answer| answer.body_mut().with_config().limit(LARGEST).read_to_vec())
         .with_context(|| format!("cannot download {url}"))
 }
 

@@ -146,7 +146,11 @@ pub fn run(here: &Here, call: &Call, part: &str) -> Result<Answer> {
     };
     let file = |name: &str| root.join(".claude").join(name);
     let read = |name: &str| files::read(&file(name)).filter(|t| !t.trim().is_empty());
-    let max = here.config.memory.max_chars.clamp(1_000, super::rules::MOST);
+    let max = here
+        .config
+        .memory
+        .max_chars
+        .clamp(1_000, super::rules::MOST);
     if part == "instructions" {
         let Some(text) = read("instructions.md") else {
             return Ok(Answer::Nothing);
@@ -212,13 +216,27 @@ mod tests {
         home.write("work/a/.claude/instructions.md", "- never\n");
         home.write("work/a/.claude/memory.md", "## Planned\n- [ ] this\n");
         // From a directory below it too.
-        assert!(start(&home, "work/a/src", "instructions").unwrap().ends_with("- never"));
-        assert!(start(&home, "work/a", "memory").unwrap().contains("- [ ] this"));
+        assert!(
+            start(&home, "work/a/src", "instructions")
+                .unwrap()
+                .ends_with("- never")
+        );
+        assert!(
+            start(&home, "work/a", "memory")
+                .unwrap()
+                .contains("- [ ] this")
+        );
         // A project without one, before and after the projects have a place.
         home.write("work/b/.git/HEAD", "x");
         assert_eq!(start(&home, "work/b", "memory"), None);
-        home.config.details.insert("projects_dir".into(), "~/work".into());
-        assert!(start(&home, "work/b", "memory").unwrap().contains("none yet"));
+        home.config
+            .details
+            .insert("projects_dir".into(), "~/work".into());
+        assert!(
+            start(&home, "work/b", "memory")
+                .unwrap()
+                .contains("none yet")
+        );
         assert_eq!(start(&home, "work/b", "instructions"), None);
         // Not in the projects, or no project at all.
         home.write("other/.claude/memory.md", "x");
@@ -234,7 +252,9 @@ mod tests {
     #[test]
     fn a_long_memory_keeps_what_is_open_and_what_is_new() {
         let home = Home::new();
-        let mut text = String::from("# P\nA project.\n\n## Planned\n\n- [x] 2026-01-01 old plan\n- [ ] 2026-12-01 the open point\n  with a second line\n\n## Done\n");
+        let mut text = String::from(
+            "# P\nA project.\n\n## Planned\n\n- [x] 2026-01-01 old plan\n- [ ] 2026-12-01 the open point\n  with a second line\n\n## Done\n",
+        );
         for n in 10..28 {
             text.push_str(&format!("- [x] 2026-12-{n} step {n} {}\n", "y".repeat(900)));
         }
@@ -256,7 +276,10 @@ mod tests {
         let mut home = Home::new();
         home.config.memory.max_chars = 1_000;
         home.write("a/.git/HEAD", "x");
-        home.write("a/.claude/instructions.md", &"- one rule of many\n".repeat(200));
+        home.write(
+            "a/.claude/instructions.md",
+            &"- one rule of many\n".repeat(200),
+        );
         let got = start(&home, "a", "instructions").unwrap();
         let lines = got.matches("- one rule").count();
         assert!(got.contains(&format!("from line {}", lines + 1)) && length(&got) <= 1_000);

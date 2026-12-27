@@ -1,6 +1,7 @@
 //! The command line. Without a command the menu opens.
 
 mod fmt;
+mod tui;
 
 use anyhow::{Context, Result, bail};
 use cc_multitool_core::{
@@ -170,7 +171,7 @@ enum Cmd {
         ask: Ask,
     },
     /// Print a shell completion script
-    Completions { shell: Shell },
+    Completions { shell: Target },
     /// Draw the status line of Claude Code
     #[command(hide = true)]
     Statusline,
@@ -195,7 +196,7 @@ const SURE: Ask = Ask {
 };
 
 #[derive(Clone, Copy, ValueEnum)]
-enum Shell {
+enum Target {
     Bash,
     Zsh,
     Fish,
@@ -273,7 +274,14 @@ fn run(cli: Cli) -> Result<ExitCode> {
     let load = || System::load(&paths);
     let program = || Program::here(&paths);
     match cli.command {
-        None => bail!("the menu is not there yet"),
+        None => {
+            if !std::io::stdin().is_terminal() || !std::io::stdout().is_terminal() {
+                bail!(
+                    "the menu needs a terminal. Without one: `cc-multitool install --profile recommended --yes`, or `cc-multitool --help`"
+                );
+            }
+            tui::run(&paths)
+        }
         Some(Cmd::Install {
             profile,
             config,
@@ -304,13 +312,17 @@ fn run(cli: Cli) -> Result<ExitCode> {
                     .find(|p| p.title.eq_ignore_ascii_case(name))
                     .cloned()
                     .with_context(|| {
-                        format!("there is no profile {name}; `cc-multitool list profiles` shows them")
+                        format!(
+                            "there is no profile {name}; `cc-multitool list profiles` shows them"
+                        )
                     })?,
                 (None, Some(file)) => Profile::parse(
                     &std::fs::read_to_string(file)
                         .with_context(|| format!("cannot read {}", file.display()))?,
                 )?,
-                (None, None) => bail!("say what to install with --profile or --config, or start the menu with `cc-multitool`"),
+                (None, None) => bail!(
+                    "say what to install with --profile or --config, or start the menu with `cc-multitool`"
+                ),
             };
             let (on, config, left_out) = system.with_profile(&chosen)?;
             let wanted = Wanted {
@@ -353,11 +365,18 @@ fn run(cli: Cli) -> Result<ExitCode> {
             let mut notes = Vec::new();
             for id in &ids {
                 let item = system.item(id).with_context(|| no_entry(id))?;
-                if let Some(why) = item.blocked.as_ref().filter(|_| !system.on.contains_key(id)) {
+                if let Some(why) = item
+                    .blocked
+                    .as_ref()
+                    .filter(|_| !system.on.contains_key(id))
+                {
                     bail!("{}: {why}", item.title);
                 }
                 for other in system::turn_on(&mut wanted.on, &system.items, id, how) {
-                    notes.push(format!("{other} says the opposite of {} and goes off.", item.title));
+                    notes.push(format!(
+                        "{other} says the opposite of {} and goes off.",
+                        item.title
+                    ));
                 }
             }
             let mut plan = install::plan(&system, &wanted, &program()?)?;
@@ -410,7 +429,9 @@ fn run(cli: Cli) -> Result<ExitCode> {
         }) => {
             let id = id.trim_end_matches(".md").to_string();
             if !prefs::valid_id(&id) {
-                bail!("`{id}` is no name for a preference: use a folder and a name such as git/signed-commits");
+                bail!(
+                    "`{id}` is no name for a preference: use a folder and a name such as git/signed-commits"
+                );
             }
             let file = paths.claude_d().join(format!("{id}.md"));
             if file.exists() && !replace {
@@ -430,7 +451,13 @@ fn run(cli: Cli) -> Result<ExitCode> {
             if !details::says_something(&text) {
                 bail!("the preference says nothing");
             }
-            let own = prefs::written(&id, &text, title.as_deref(), when.as_deref(), files.as_deref());
+            let own = prefs::written(
+                &id,
+                &text,
+                title.as_deref(),
+                when.as_deref(),
+                files.as_deref(),
+            );
             let system = load()?;
             let mut wanted = Wanted::now(&system);
             let how = if when.is_some() {
@@ -458,7 +485,10 @@ fn run(cli: Cli) -> Result<ExitCode> {
             let text = profile::written(&system.on, &system.config)?;
             std::fs::write(&file, text)
                 .with_context(|| format!("cannot write {}", file.display()))?;
-            println!("Saved. On another computer: cc-multitool install --config {}", file.display());
+            println!(
+                "Saved. On another computer: cc-multitool install --config {}",
+                file.display()
+            );
             Ok(ExitCode::SUCCESS)
         }
         Some(Cmd::Prompts {
@@ -478,7 +508,11 @@ fn run(cli: Cli) -> Result<ExitCode> {
                         repeat.words, repeat.prompts, repeat.projects
                     );
                     for example in repeat.examples {
-                        println!("  {}: {}", example.project, fmt::one_line(&example.text, 160));
+                        println!(
+                            "  {}: {}",
+                            example.project,
+                            fmt::one_line(&example.text, 160)
+                        );
                     }
                 }
             } else {
@@ -498,7 +532,10 @@ fn run(cli: Cli) -> Result<ExitCode> {
                 usage::ask(&paths)?;
             }
             let known = usage::known(&paths);
-            let mut meters = vec![("Session".to_string(), known.session), ("Week".into(), known.week)];
+            let mut meters = vec![
+                ("Session".to_string(), known.session),
+                ("Week".into(), known.week),
+            ];
             meters.extend(known.models.into_iter().map(|(name, m)| (name, Some(m))));
             for (name, meter) in meters {
                 match meter {
@@ -542,12 +579,12 @@ fn run(cli: Cli) -> Result<ExitCode> {
             carry_out(&paths, &plan, ask)
         }
         Some(Cmd::Completions { shell }) => {
-            use clap_complete::Shell as To;
+            use clap_complete::Shell;
             let to = match shell {
-                Shell::Bash => To::Bash,
-                Shell::Zsh => To::Zsh,
-                Shell::Fish => To::Fish,
-                Shell::PowerShell => To::PowerShell,
+                Target::Bash => Shell::Bash,
+                Target::Zsh => Shell::Zsh,
+                Target::Fish => Shell::Fish,
+                Target::PowerShell => Shell::PowerShell,
             };
             let mut text = Vec::new();
             clap_complete::generate(to, &mut Cli::command(), "cc-multitool", &mut text);
@@ -645,7 +682,10 @@ fn list(paths: &Paths, page: Option<&str>, only_on: bool) -> Result<ExitCode> {
         && !pages.iter().any(|p| p.id == page)
     {
         let names: Vec<&str> = pages.iter().map(|p| p.id.as_str()).collect();
-        bail!("there is no page {page}; there are: {}, profiles, details, backups", names.join(", "));
+        bail!(
+            "there is no page {page}; there are: {}, profiles, details, backups",
+            names.join(", ")
+        );
     }
     let wide = system
         .items
@@ -653,7 +693,10 @@ fn list(paths: &Paths, page: Option<&str>, only_on: bool) -> Result<ExitCode> {
         .map(|i| i.id.chars().count())
         .max()
         .unwrap_or(0);
-    for p in pages.iter().filter(|p| page.is_none_or(|page| page == p.id)) {
+    for p in pages
+        .iter()
+        .filter(|p| page.is_none_or(|page| page == p.id))
+    {
         let here: Vec<_> = system
             .items
             .iter()

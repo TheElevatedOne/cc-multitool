@@ -239,8 +239,9 @@ pub fn on_demand(here: &Here, call: &Call) -> Result<Answer> {
     if new.is_empty() {
         return Ok(Answer::Nothing);
     }
-    let mut out =
-        String::from("The user's preferences for this kind of work. Follow them from here on, also in this step:");
+    let mut out = String::from(
+        "The user's preferences for this kind of work. Follow them from here on, also in this step:",
+    );
     for pref in new {
         let part = format!("\n\n{}", pref.body().trim());
         if out.chars().count() + part.chars().count() > MOST {
@@ -370,6 +371,9 @@ mod tests {
             "rules-on-demand",
             json!({"hook_event_name": "SessionStart", "source": "compact", "session_id": "a"}),
         );
-        assert!(matches!(touch("a", "Read", file("a.rs")), Answer::Context(_)));
+        assert!(matches!(
+            touch("a", "Read", file("a.rs")),
+            Answer::Context(_)
+        ));
     }
 }

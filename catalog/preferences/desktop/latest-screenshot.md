@@ -1,6 +1,7 @@
 ---
 title: Latest screenshot and recording
 summary: Knows which file you mean and looks at it without asking
+needs: detail:screenshots_dir
 order: 60
 ---
 # Latest screenshot

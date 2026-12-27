@@ -94,7 +94,10 @@ pub fn check(system: &System) -> Result<Vec<Finding>> {
     if !others.is_empty() && on("hook/") > 0 {
         out.push(finding(
             Note,
-            format!("settings.json has {} hooks that are not from here", others.len()),
+            format!(
+                "settings.json has {} hooks that are not from here",
+                others.len()
+            ),
         ));
     }
     if let Some(log) = files::read(&paths.state.join("errors.log")) {
@@ -109,7 +112,10 @@ pub fn check(system: &System) -> Result<Vec<Finding>> {
             let text = last.split_once(' ').map_or(*last, |(_, text)| text);
             out.push(finding(
                 Bad,
-                format!("Hooks failed {} times in the last day, the last: {text}", recent.len()),
+                format!(
+                    "Hooks failed {} times in the last day, the last: {text}",
+                    recent.len()
+                ),
             ));
         }
     }

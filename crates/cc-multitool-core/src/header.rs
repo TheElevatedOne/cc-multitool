@@ -51,10 +51,7 @@ impl Header {
 fn unquote(text: &str) -> &str {
     let text = text.trim();
     for quote in ['"', '\''] {
-        if let Some(inner) = text
-            .strip_prefix(quote)
-            .and_then(|t| t.strip_suffix(quote))
-        {
+        if let Some(inner) = text.strip_prefix(quote).and_then(|t| t.strip_suffix(quote)) {
             return inner;
         }
     }
@@ -78,7 +75,10 @@ pub fn split(text: &str) -> (Header, &str) {
         at += line.len();
         let line = line.trim_end();
         if line == "---" {
-            return (Header { fields }, rest[at..].trim_start_matches(['\r', '\n']));
+            return (
+                Header { fields },
+                rest[at..].trim_start_matches(['\r', '\n']),
+            );
         }
         let item = line.trim_start().strip_prefix("- ");
         if let (Some(item), Some(key)) = (item, &last) {

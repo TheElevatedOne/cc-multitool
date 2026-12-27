@@ -124,7 +124,10 @@ fn count(path: &Path, entry: &mut Value, until: Instant) -> std::io::Result<bool
 /// The tokens of all transcripts of a project, and whether all of them were read.
 fn project_tokens(paths: &Paths, project: &Path) -> (u64, bool) {
     let name = project.file_name().unwrap_or_default().to_string_lossy();
-    let cache = paths.cache.join("cc-multitool").join(format!("{name}.json"));
+    let cache = paths
+        .cache
+        .join("cc-multitool")
+        .join(format!("{name}.json"));
     let known: Map<String, Value> = files::read(&cache)
         .and_then(|t| serde_json::from_str(&t).ok())
         .unwrap_or_default();
@@ -265,7 +268,12 @@ mod tests {
         };
         let transcript = project.join("s.jsonl");
         // The same message twice, as Claude Code writes it, and half a line.
-        let text = format!("{}{}{}{{\"type\"", line("a", 10), line("a", 100), line("b", 899));
+        let text = format!(
+            "{}{}{}{{\"type\"",
+            line("a", 10),
+            line("a", 100),
+            line("b", 899)
+        );
         files::write(&transcript, text.as_bytes()).unwrap();
         let data = json!({
             "model": {"display_name": "Opus 5.6", "id": "claude-opus-5-6"},

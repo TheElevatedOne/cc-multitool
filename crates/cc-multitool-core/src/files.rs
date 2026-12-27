@@ -159,7 +159,7 @@ mod tests {
         assert!(!write(&file, b"one").unwrap());
         assert!(write(&file, b"two").unwrap());
         assert_eq!(read(&file).unwrap(), "two");
-        assert_eq!(walk(&dir.0), [file.clone()]);
+        assert_eq!(walk(&dir.0), std::slice::from_ref(&file));
         fs::write(dir.0.join("a/keep.md"), "x").unwrap();
         remove(&file, &dir.0).unwrap();
         assert!(!dir.0.join("a/b").exists());

@@ -470,7 +470,9 @@ mod tests {
     fn the_endpoint_is_asked_now_and_then() {
         assert!(due(&json!({})));
         assert!(!due(&json!({"fetched_at": now(), "attempted_at": now()})));
-        assert!(due(&json!({"fetched_at": now() - 121, "attempted_at": now() - 121})));
+        assert!(due(
+            &json!({"fetched_at": now() - 121, "attempted_at": now() - 121})
+        ));
         let failed = json!({"fetched_at": 0, "attempted_at": now() - 121, "error": "x"});
         assert!(!due(&failed));
     }

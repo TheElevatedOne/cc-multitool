@@ -166,7 +166,14 @@ fn field_title(key: &str) -> String {
 }
 
 /// An item that is no preference.
-pub(crate) fn plain(kind: Kind, page: &str, id: String, title: &str, summary: &str, text: String) -> Item {
+pub(crate) fn plain(
+    kind: Kind,
+    page: &str,
+    id: String,
+    title: &str,
+    summary: &str,
+    text: String,
+) -> Item {
     Item {
         id,
         page: page.to_string(),
@@ -316,7 +323,10 @@ mod tests {
     fn conditions_are_checked_for_this_computer() {
         let mut config = Config::default();
         let check = |config: &Config, list: &[&str]| {
-            conditions(&list.iter().map(|s| s.to_string()).collect::<Vec<_>>(), config)
+            conditions(
+                &list.iter().map(|s| s.to_string()).collect::<Vec<_>>(),
+                config,
+            )
         };
         let needs = |list: &[&str]| check(&Config::default(), list);
         assert_eq!(needs(&[]), (None, None));

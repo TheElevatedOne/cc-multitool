@@ -1,11 +1,7 @@
 //! A profile: a list of what is on, with details and numbers. Some are part of the program;
 //! "Save configuration" writes one, and `install --config FILE` reads it.
 
-use crate::{
-    config::Config,
-    prefs::Load,
-    system::Selection,
-};
+use crate::{config::Config, prefs::Load, system::Selection};
 use anyhow::{Context, Result, bail};
 use serde::Deserialize;
 
@@ -71,7 +67,10 @@ pub fn written(selection: &Selection, config: &Config) -> Result<String> {
             Some(Load::Always) => ":always",
             Some(Load::OnDemand) => ":on-demand",
         };
-        out.push_str(&format!("  {},\n", toml::Value::from(format!("{id}{load}"))));
+        out.push_str(&format!(
+            "  {},\n",
+            toml::Value::from(format!("{id}{load}"))
+        ));
     }
     out.push_str("]\n");
     let differs = crate::config::updated("", config)?;

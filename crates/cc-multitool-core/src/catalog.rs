@@ -144,8 +144,14 @@ mod tests {
 
     fn shown(id: &str, title: &str, summary: &str) {
         let (title, summary) = (title.chars().count(), summary.chars().count());
-        assert!((1..=36).contains(&title), "{id}: the title has {title} characters");
-        assert!((1..=92).contains(&summary), "{id}: the summary has {summary} characters");
+        assert!(
+            (1..=36).contains(&title),
+            "{id}: the title has {title} characters"
+        );
+        assert!(
+            (1..=92).contains(&summary),
+            "{id}: the summary has {summary} characters"
+        );
     }
 
     #[test]
@@ -163,7 +169,11 @@ mod tests {
             }
         }
         for page in items::pages(&items) {
-            assert!(categories().iter().any(|c| c.id == page.id), "{} has no title", page.id);
+            assert!(
+                categories().iter().any(|c| c.id == page.id),
+                "{} has no title",
+                page.id
+            );
         }
         for profile in profiles() {
             shown(&profile.title, &profile.title, &profile.summary);
@@ -195,7 +205,10 @@ mod tests {
             }
             // Two or three hundred tokens: what is on in every session has to be short.
             assert!(pref.tokens() < 480, "{id} has {} tokens", pref.tokens());
-            assert!(body.lines().all(|l| l.chars().count() <= 200), "{id} has a long line");
+            assert!(
+                body.lines().all(|l| l.chars().count() <= 200),
+                "{id} has a long line"
+            );
         }
         for name in skills() {
             let files = files_below(&format!("skills/{name}"));
@@ -210,14 +223,19 @@ mod tests {
             // The files it speaks of are there.
             for word in body.split(['(', ')', '`', ' ', '\n']) {
                 if word.starts_with("scripts/") || word.starts_with("references/") {
-                    let there = files.iter().any(|(path, _)| path == word || path.starts_with(word));
+                    let there = files
+                        .iter()
+                        .any(|(path, _)| path == word || path.starts_with(word));
                     assert!(there, "{name}: {word}");
                 }
             }
         }
         for name in commands() {
             let files = files_below(&format!("marketplace/plugins/{name}"));
-            assert!(files.iter().any(|(path, _)| path == "hooks/hooks.json"), "{name}");
+            assert!(
+                files.iter().any(|(path, _)| path == "hooks/hooks.json"),
+                "{name}"
+            );
         }
     }
 }

@@ -54,10 +54,7 @@ pub fn missing(text: &str, details: &Details) -> Vec<String> {
 }
 
 fn value<'a>(details: &'a Details, key: &str) -> Option<&'a str> {
-    details
-        .get(key)
-        .map(|v| v.trim())
-        .filter(|v| !v.is_empty())
+    details.get(key).map(|v| v.trim()).filter(|v| !v.is_empty())
 }
 
 /// Fills in one piece of text; nothing when a value is missing.

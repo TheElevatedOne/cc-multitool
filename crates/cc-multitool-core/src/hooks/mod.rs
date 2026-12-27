@@ -377,7 +377,11 @@ impl Here<'_> {
 
     /// Forgets sessions nobody has used for a month.
     fn forget_old(&self) {
-        for entry in fs::read_dir(self.paths.sessions()).into_iter().flatten().flatten() {
+        for entry in fs::read_dir(self.paths.sessions())
+            .into_iter()
+            .flatten()
+            .flatten()
+        {
             let old = entry
                 .metadata()
                 .and_then(|m| m.modified())
@@ -412,9 +416,7 @@ pub fn run(here: &Here, id: &str, args: &[String], call: &Call) -> Result<Answer
     }
 }
 
-pub use trust::{
-    run as trust_projects, undo as untrust_projects, untrusted as untrusted_projects,
-};
+pub use trust::{run as trust_projects, undo as untrust_projects, untrusted as untrusted_projects};
 
 /// The text Claude Code reads on stdout.
 pub fn output(event: &str, answer: &Answer) -> Option<String> {
@@ -508,7 +510,10 @@ mod tests {
         let context: Value =
             serde_json::from_str(&output("SessionStart", &Answer::Context("x".into())).unwrap())
                 .unwrap();
-        assert_eq!(context["hookSpecificOutput"]["hookEventName"], "SessionStart");
+        assert_eq!(
+            context["hookSpecificOutput"]["hookEventName"],
+            "SessionStart"
+        );
         assert_eq!(context["hookSpecificOutput"]["additionalContext"], "x");
         let refuse = output("PreToolUse", &Answer::Refuse("no".into())).unwrap();
         assert!(refuse.contains(r#""permissionDecision":"deny""#));

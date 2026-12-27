@@ -30,7 +30,8 @@ pub fn about(name: &str) -> About {
             .and_then(|(_, content)| std::str::from_utf8(content).ok())
             .unwrap_or("")
     };
-    let plugin: Value = serde_json::from_str(read(".claude-plugin/plugin.json")).unwrap_or_default();
+    let plugin: Value =
+        serde_json::from_str(read(".claude-plugin/plugin.json")).unwrap_or_default();
     About {
         summary: plugin["description"].as_str().unwrap_or("").to_string(),
         text: read("README.md").trim().to_string(),
@@ -64,7 +65,11 @@ pub fn dir(paths: &Paths) -> PathBuf {
 /// Claude Code: on the PATH, or where its installer puts it.
 pub fn claude(paths: &Paths) -> Option<PathBuf> {
     which("claude").or_else(|| {
-        let exe = if cfg!(windows) { "claude.exe" } else { "claude" };
+        let exe = if cfg!(windows) {
+            "claude.exe"
+        } else {
+            "claude"
+        };
         [
             paths.bin().join(exe),
             paths.claude.join("local").join(exe),

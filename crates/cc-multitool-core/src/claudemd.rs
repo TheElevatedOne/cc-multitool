@@ -120,10 +120,7 @@ fn render(on: &[(&Preference, Load)], dir: &str) -> String {
     if of(Load::Always).next().is_some() {
         out.push_str("\n## Always\n\n");
         for pref in of(Load::Always) {
-            out.push_str(&format!(
-                "@claude.d/{}.md\n",
-                pref.id.replace(' ', "\\ ")
-            ));
+            out.push_str(&format!("@claude.d/{}.md\n", pref.id.replace(' ', "\\ ")));
         }
     }
     if of(Load::OnDemand).next().is_some() {
@@ -218,7 +215,9 @@ pub fn edit(text: &str, on: &[(&Preference, Load)], dir: &str) -> Result<Edited>
 pub fn without_block(text: &str, separator: &str) -> Result<String> {
     Ok(match block(text)? {
         Some((start, end)) => {
-            let before = text[..start].strip_suffix(separator).unwrap_or(&text[..start]);
+            let before = text[..start]
+                .strip_suffix(separator)
+                .unwrap_or(&text[..start]);
             format!("{before}{}", &text[end..])
         }
         None => text.to_string(),
@@ -262,7 +261,8 @@ pub fn split(text: &str) -> Result<(String, Vec<Section>)> {
                     .trim_start_matches(|c: char| c.is_ascii_digit() || c == '.')
                     .trim()
                     .to_string();
-                let words: Vec<String> = slug(&title).split('-').take(5).map(String::from).collect();
+                let words: Vec<String> =
+                    slug(&title).split('-').take(5).map(String::from).collect();
                 let base = format!("own/{}", words.join("-"));
                 let mut id = base.clone();
                 let mut n = 2;
@@ -318,9 +318,9 @@ mod tests {
             assert!(first.text.starts_with(mine));
             assert!(first.text.contains("\n@claude.d/output/a\\ b.md\n"));
             assert!(
-                first.text.contains(
-                    "- `~/.claude/claude.d/languages/rust.md`: doing languages/rust\n"
-                )
+                first
+                    .text
+                    .contains("- `~/.claude/claude.d/languages/rust.md`: doing languages/rust\n")
             );
             assert_eq!(
                 on(&first.text),
@@ -383,7 +383,10 @@ mod tests {
     fn sections_become_files() {
         let text = "# Global rules\nThese come first.\n\n## 1. Output — short\n- a\n### sub\n- b\n\n```\n## no heading\n```\n\n## Output, short\n- c\n# Other\nstays\n";
         let (rest, sections) = split(text).unwrap();
-        assert_eq!(rest, "# Global rules\nThese come first.\n\n# Other\nstays\n");
+        assert_eq!(
+            rest,
+            "# Global rules\nThese come first.\n\n# Other\nstays\n"
+        );
         assert_eq!(sections.len(), 2);
         assert_eq!(sections[0].id, "own/output-short");
         assert_eq!(sections[1].id, "own/output-short-2");

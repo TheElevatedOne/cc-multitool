@@ -294,10 +294,7 @@ mod tests {
             "- Use the build system of Zig.\n",
             Origin::Own,
         );
-        assert_eq!(
-            (own.title.as_str(), own.category()),
-            ("Build rules", "zig")
-        );
+        assert_eq!((own.title.as_str(), own.category()), ("Build rules", "zig"));
         assert_eq!(own.summary, "Use the build system of Zig.");
         assert_eq!(own.load, Load::Always);
         assert_eq!(own.occasion(), "Use the build system of Zig");
@@ -311,7 +308,10 @@ mod tests {
         for id in ["", "a//b", "../x", "a/.b", "a\\b", "/a", "a/ b"] {
             assert!(!valid_id(id), "{id}");
         }
-        assert_eq!(slug("3. Git & publishing (load it)"), "3-git-publishing-load-it");
+        assert_eq!(
+            slug("3. Git & publishing (load it)"),
+            "3-git-publishing-load-it"
+        );
         assert_eq!(shortened("abcdef", 4), "abc…");
     }
 }

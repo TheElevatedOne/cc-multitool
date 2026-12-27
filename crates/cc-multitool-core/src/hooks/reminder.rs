@@ -105,7 +105,10 @@ mod tests {
             "---\nrepeat: true\n---\n# A\n- short\n",
         );
         home.write(".claude/claude.d/own/b.md", "- not repeated\n");
-        home.write(".claude/claude.d/own/c.md", "---\nrepeat: true\n---\n- off\n");
+        home.write(
+            ".claude/claude.d/own/c.md",
+            "---\nrepeat: true\n---\n- off\n",
+        );
         home.write(
             ".claude/CLAUDE.md",
             "@claude.d/own/a.md\n@claude.d/own/b.md\n",

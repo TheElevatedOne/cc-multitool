@@ -112,7 +112,10 @@ impl SettingsWanted {
         if self.hooks.contains(STATUS_LINE) {
             if !settings::status_line_on(value) {
                 let old = value.get("statusLine").cloned();
-                before.insert(STATUS_LINE.into(), old.map_or(Before::Absent, Before::Value));
+                before.insert(
+                    STATUS_LINE.into(),
+                    old.map_or(Before::Absent, Before::Value),
+                );
             }
             if value["statusLine"]["command"] != line["command"] {
                 settings::set(value, "statusLine", line);
@@ -265,10 +268,7 @@ impl Plan {
             return false;
         }
         self.touched.insert(path.to_path_buf());
-        self.step(
-            format!("Removing {shown}"),
-            Act::Remove(path.to_path_buf()),
-        );
+        self.step(format!("Removing {shown}"), Act::Remove(path.to_path_buf()));
         true
     }
 }
@@ -329,8 +329,15 @@ pub fn plan(system: &System, wanted: &Wanted, program: &Program) -> Result<Plan>
     on.retain(|id, _| !theirs(id));
 
     // What changes for the user.
-    let added: Vec<&String> = on.keys().filter(|id| !system.on.contains_key(*id)).collect();
-    let gone: Vec<&String> = system.on.keys().filter(|id| !on.contains_key(*id)).collect();
+    let added: Vec<&String> = on
+        .keys()
+        .filter(|id| !system.on.contains_key(*id))
+        .collect();
+    let gone: Vec<&String> = system
+        .on
+        .keys()
+        .filter(|id| !on.contains_key(*id))
+        .collect();
     plan.show("Switched on", by_page(&items, &added));
     plan.show("Switched off", by_page(&items, &gone));
     let other_way: Vec<String> = items
@@ -397,7 +404,10 @@ pub fn plan(system: &System, wanted: &Wanted, program: &Program) -> Result<Plan>
         }
     }
     // One this version no longer has: it goes, or becomes the user's when it is on.
-    let known: BTreeSet<&str> = catalog::preferences().iter().map(|(id, _)| id.as_str()).collect();
+    let known: BTreeSet<&str> = catalog::preferences()
+        .iter()
+        .map(|(id, _)| id.as_str())
+        .collect();
     for pref in prefs.iter().filter(|p| !known.contains(p.id.as_str())) {
         let path = file_of(&pref.id);
         if system.manifest.hash(&paths.tilde(&path)).is_none() {
@@ -484,7 +494,10 @@ pub fn plan(system: &System, wanted: &Wanted, program: &Program) -> Result<Plan>
             separator: edited.separator.clone(),
         });
         plan.step(
-            format!("Linking the preferences in {}", paths.tilde(&paths.claude_md())),
+            format!(
+                "Linking the preferences in {}",
+                paths.tilde(&paths.claude_md())
+            ),
             Act::ClaudeMd {
                 text: edited.text,
                 state: Some(state),
@@ -549,10 +562,7 @@ pub fn plan(system: &System, wanted: &Wanted, program: &Program) -> Result<Plan>
         let folders = hooks::untrusted_projects(&here)?;
         if !folders.is_empty() {
             plan.touched.insert(paths.claude_json.clone());
-            plan.step(
-                "Trusting your projects",
-                Act::Trust(wanted.config.clone()),
-            );
+            plan.step("Trusting your projects", Act::Trust(wanted.config.clone()));
             lines.push(format!(
                 "{}: {} trusted folders",
                 paths.tilde(&paths.claude_json),
@@ -668,7 +678,10 @@ pub fn uninstall(system: &System, tools: bool, purge: bool) -> Result<Plan> {
 
     // The user's own preferences stay, and stay in force: their links work without this program.
     let stays = |p: &Preference| {
-        p.origin != Origin::Catalogue || !system.manifest.untouched(paths, &paths.claude_d().join(format!("{}.md", p.id)))
+        p.origin != Origin::Catalogue
+            || !system
+                .manifest
+                .untouched(paths, &paths.claude_d().join(format!("{}.md", p.id)))
     };
     let prefs = system.preferences(&system.config);
     if let Some(old) = &system.claude_md {
@@ -676,7 +689,10 @@ pub fn uninstall(system: &System, tools: bool, purge: bool) -> Result<Plan> {
         let mut text = claudemd::without_block(old, &state.separator)?;
         let left = claudemd::links(&text);
         let mut links = String::new();
-        for pref in prefs.iter().filter(|p| stays(p) && !left.contains_key(&p.id)) {
+        for pref in prefs
+            .iter()
+            .filter(|p| stays(p) && !left.contains_key(&p.id))
+        {
             match system.on.get(&pref.id) {
                 Some(Some(Load::Always)) => {
                     links.push_str(&format!("@claude.d/{}.md\n", pref.id.replace(' ', "\\ ")));
@@ -701,10 +717,16 @@ pub fn uninstall(system: &System, tools: bool, purge: bool) -> Result<Plan> {
         if text != *old {
             plan.touched.insert(paths.claude_md());
             plan.step(
-                format!("Taking the links out of {}", paths.tilde(&paths.claude_md())),
+                format!(
+                    "Taking the links out of {}",
+                    paths.tilde(&paths.claude_md())
+                ),
                 Act::ClaudeMd { text, state: None },
             );
-            lines.push(format!("{}: without the links", paths.tilde(&paths.claude_md())));
+            lines.push(format!(
+                "{}: without the links",
+                paths.tilde(&paths.claude_md())
+            ));
         }
     }
 
@@ -739,10 +761,7 @@ pub fn uninstall(system: &System, tools: bool, purge: bool) -> Result<Plan> {
     }
 
     commands(system, &Selection::new(), &mut plan);
-    plan.step(
-        "Looking at settings.json once more",
-        Act::SettingsTidy,
-    );
+    plan.step("Looking at settings.json once more", Act::SettingsTidy);
 
     let mut removed = 0;
     let mut kept = Vec::new();
@@ -932,7 +951,13 @@ fn act(
             tools::remove(paths, manifest, id)?;
         }
         Act::State(purge) => {
-            for name in ["manifest.json", "cleaned", "mcp-servers.json", "errors.log", "errors.old.log"] {
+            for name in [
+                "manifest.json",
+                "cleaned",
+                "mcp-servers.json",
+                "errors.log",
+                "errors.old.log",
+            ] {
                 let _ = fs::remove_file(paths.state.join(name));
             }
             let _ = fs::remove_dir_all(paths.state.join("original"));
@@ -1096,8 +1121,18 @@ mod tests {
             .map(|(id, _)| id.clone())
             .collect();
         out.extend(["hook/usage-week".into(), "hook/statusline".into()]);
-        out.extend(catalog::settings().iter().take(1).map(|s| format!("setting/{}", s.id)));
-        out.extend(catalog::skills().iter().take(1).map(|s| format!("skill/{s}")));
+        out.extend(
+            catalog::settings()
+                .iter()
+                .take(1)
+                .map(|s| format!("setting/{}", s.id)),
+        );
+        out.extend(
+            catalog::skills()
+                .iter()
+                .take(1)
+                .map(|s| format!("skill/{s}")),
+        );
         out
     }
 
@@ -1156,7 +1191,10 @@ mod tests {
         let text = "# Rules\n\nFirst this.\n\n## 1. Output\n- short\n\n## Git\n- push\n";
         let computer = Computer::new(&[(".claude/CLAUDE.md", text)]);
         computer.run(&split(&computer.system(), &computer.program()).unwrap());
-        assert_eq!(computer.read(".claude/claude.d/own/output.md"), "# Output\n- short\n");
+        assert_eq!(
+            computer.read(".claude/claude.d/own/output.md"),
+            "# Output\n- short\n"
+        );
         let new = computer.read(".claude/CLAUDE.md");
         assert!(new.starts_with("# Rules\n\nFirst this.\n\n<!-- cc-multitool"));
         let system = computer.system();
@@ -1176,7 +1214,11 @@ mod tests {
         let old = r#"{"statusLine": {"type": "command", "command": "~/mine.sh", "padding": 1}}"#;
         let computer = Computer::new(&[(".claude/settings.json", old)]);
         computer.switch(&["hook/statusline"]);
-        assert!(computer.read(".claude/settings.json").contains("cc-multitool statusline"));
+        assert!(
+            computer
+                .read(".claude/settings.json")
+                .contains("cc-multitool statusline")
+        );
         computer.switch(&["-hook/statusline"]);
         let (now, _) = settings::load(&computer.paths.settings_json()).unwrap();
         assert_eq!(now, serde_json::from_str::<Value>(old).unwrap());
@@ -1208,7 +1250,9 @@ mod tests {
         let empty = crate::profile::Profile::default();
         // The programs of the computer the tests run on are found too.
         let ids = |on: Selection| -> Vec<String> {
-            on.into_keys().filter(|id| !id.starts_with("tool/")).collect()
+            on.into_keys()
+                .filter(|id| !id.starts_with("tool/"))
+                .collect()
         };
         let (on, _, left_out) = system.with_profile(&empty).unwrap();
         let theirs = format!("setting/{}", setting.id);

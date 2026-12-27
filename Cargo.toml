@@ -33,3 +33,7 @@ zip = { version = "9", default-features = false, features = ["deflate"] }
 lto = "thin"
 codegen-units = 1
 strip = true
+
+# The libraries of the tests and of `cargo run`: hashing is slow without it.
+[profile.dev.package."*"]
+opt-level = 2

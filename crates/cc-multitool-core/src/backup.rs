@@ -102,11 +102,7 @@ pub fn restore(paths: &Paths, name: Option<&str>) -> Result<Vec<String>> {
     let mut touched = BTreeSet::new();
     for entry in &index {
         touched.insert(entry.path.clone());
-        if entry
-            .copy
-            .as_ref()
-            .is_some_and(|c| !from.join(c).is_file())
-        {
+        if entry.copy.as_ref().is_some_and(|c| !from.join(c).is_file()) {
             bail!("the backup {name} is not complete, nothing was changed");
         }
     }

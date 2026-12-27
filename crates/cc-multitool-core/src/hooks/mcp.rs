@@ -44,7 +44,9 @@ pub fn run(here: &Here) -> Result<Answer> {
     };
     // With or without `mcpServers` around them.
     let wanted = wanted.get("mcpServers").unwrap_or(&wanted);
-    let wanted = wanted.as_object().context("the MCP servers are no object")?;
+    let wanted = wanted
+        .as_object()
+        .context("the MCP servers are no object")?;
     let list = here.paths.state.join("mcp-servers.json");
     let before: BTreeSet<String> = files::read(&list)
         .and_then(|t| serde_json::from_str(&t).ok())
@@ -63,10 +65,7 @@ pub fn run(here: &Here) -> Result<Answer> {
         .context("mcpServers is no object")?;
     let changed = sync(servers, wanted, &before);
     if !changed.is_empty() {
-        files::write(
-            config,
-            serde_json::to_string_pretty(&settings)?.as_bytes(),
-        )?;
+        files::write(config, serde_json::to_string_pretty(&settings)?.as_bytes())?;
     }
     let names: Vec<&String> = wanted.keys().collect();
     files::write(&list, serde_json::to_string(&names)?.as_bytes())?;

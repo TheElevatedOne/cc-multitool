@@ -146,7 +146,9 @@ mod tests {
         };
         assert!(trusted(&home).is_empty());
         let set = |home: &mut Home, dir: &str| {
-            home.config.details.insert("projects_dir".into(), dir.into());
+            home.config
+                .details
+                .insert("projects_dir".into(), dir.into());
         };
         set(&mut home, "~");
         assert!(trusted(&home).is_empty());

@@ -264,7 +264,12 @@ pub fn repeats(prompts: &[Prompt], most: usize) -> Vec<Repeat> {
             words: format!("{a} {b}"),
             prompts: list.len(),
             projects,
-            examples: list.iter().rev().take(3).map(|n| prompts[*n].clone()).collect(),
+            examples: list
+                .iter()
+                .rev()
+                .take(3)
+                .map(|n| prompts[*n].clone())
+                .collect(),
         });
         told.push(set);
         if out.len() == most {
@@ -295,11 +300,17 @@ mod tests {
         };
         let transcript = [
             line(json!({}), json!("commit and push")),
-            line(json!({}), json!([{"type": "text", "text": "from the phone"}])),
+            line(
+                json!({}),
+                json!([{"type": "text", "text": "from the phone"}]),
+            ),
             line(json!({"isMeta": true}), json!("a hook")),
             line(json!({"isSidechain": true}), json!("a subagent")),
             line(json!({"toolUseResult": {}}), json!("a result")),
-            line(json!({"origin": {"kind": "peer"}}), json!("another session")),
+            line(
+                json!({"origin": {"kind": "peer"}}),
+                json!("another session"),
+            ),
             line(json!({}), json!("<command-name>/clear</command-name>")),
         ];
         files::write(
@@ -323,16 +334,19 @@ mod tests {
     #[test]
     fn secrets_are_hidden() {
         for (text, hidden) in [
-            ("the password is hunter2 for now", "the password is [hidden] for now"),
+            (
+                "the password is hunter2 for now",
+                "the password is [hidden] for now",
+            ),
             ("password: correct horse", "password: [hidden] horse"),
             ("use token=abc.def", "use token=[hidden]"),
             ("my password x9y8z7 ok", "my password [hidden] ok"),
-            (
-                "ghp_abcdefghijklmnopqrstuvwxyz012345",
-                "[hidden]",
-            ),
+            ("ghp_abcdefghijklmnopqrstuvwxyz012345", "[hidden]"),
             ("show the token count", "show the token count"),
-            ("look at crates/core/src/usage.rs", "look at crates/core/src/usage.rs"),
+            (
+                "look at crates/core/src/usage.rs",
+                "look at crates/core/src/usage.rs",
+            ),
         ] {
             assert_eq!(masked(text), hidden);
         }
@@ -358,8 +372,14 @@ mod tests {
         ];
         let found = repeats(&prompts, 10);
         assert_eq!(found.len(), 2);
-        assert_eq!((found[0].words.as_str(), found[0].projects), ("latest screenshot", 3));
-        assert_eq!((found[1].words.as_str(), found[1].prompts), ("login page", 3));
+        assert_eq!(
+            (found[0].words.as_str(), found[0].projects),
+            ("latest screenshot", 3)
+        );
+        assert_eq!(
+            (found[1].words.as_str(), found[1].prompts),
+            ("login page", 3)
+        );
         assert_eq!(found[0].examples[0].project, "c");
     }
 }

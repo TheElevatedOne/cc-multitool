@@ -63,7 +63,11 @@ fn ours(entry: &Value) -> Option<Vec<String>> {
 /// The hooks of this program that are switched on.
 pub fn hooks_on(settings: &Value) -> BTreeSet<String> {
     let mut out = BTreeSet::new();
-    for groups in settings["hooks"].as_object().into_iter().flat_map(Map::values) {
+    for groups in settings["hooks"]
+        .as_object()
+        .into_iter()
+        .flat_map(Map::values)
+    {
         for group in groups.as_array().into_iter().flatten() {
             for entry in group["hooks"].as_array().into_iter().flatten() {
                 if let Some(words) = ours(entry)
@@ -93,9 +97,17 @@ pub fn programs(settings: &Value) -> BTreeSet<String> {
             out.insert(words[0].clone());
         }
     };
-    for groups in settings["hooks"].as_object().into_iter().flat_map(Map::values) {
+    for groups in settings["hooks"]
+        .as_object()
+        .into_iter()
+        .flat_map(Map::values)
+    {
         for group in groups.as_array().into_iter().flatten() {
-            group["hooks"].as_array().into_iter().flatten().for_each(&mut look);
+            group["hooks"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .for_each(&mut look);
         }
     }
     look(&settings["statusLine"]);
@@ -105,7 +117,11 @@ pub fn programs(settings: &Value) -> BTreeSet<String> {
 /// The commands of all other hooks: of the user, or of an older set of scripts.
 pub fn other_hooks(settings: &Value) -> Vec<String> {
     let mut out = Vec::new();
-    for groups in settings["hooks"].as_object().into_iter().flat_map(Map::values) {
+    for groups in settings["hooks"]
+        .as_object()
+        .into_iter()
+        .flat_map(Map::values)
+    {
         for group in groups.as_array().into_iter().flatten() {
             for entry in group["hooks"].as_array().into_iter().flatten() {
                 if ours(entry).is_none()
@@ -243,7 +259,8 @@ pub fn status_line(program: &str) -> Value {
 
 /// The value of `a.b.c`.
 pub fn get<'a>(settings: &'a Value, key: &str) -> Option<&'a Value> {
-    key.split('.').try_fold(settings, |value, part| value.get(part))
+    key.split('.')
+        .try_fold(settings, |value, part| value.get(part))
 }
 
 pub fn set(settings: &mut Value, key: &str, new: Value) {
@@ -368,7 +385,10 @@ mod tests {
         let on = ids(&["usage-week", "rules-reminder"]);
         set_hooks(&mut settings, PROGRAM, &on);
         assert_eq!(hooks_on(&settings), on);
-        assert_eq!(settings["hooks"]["PreToolUse"][0], mine()["hooks"]["PreToolUse"][0]);
+        assert_eq!(
+            settings["hooks"]["PreToolUse"][0],
+            mine()["hooks"]["PreToolUse"][0]
+        );
         assert_eq!(other_hooks(&settings), ["~/guard.sh", "say done"]);
         let keys: Vec<&String> = settings.as_object().unwrap().keys().collect();
         assert_eq!(keys, ["model", "hooks", "theme"]);
@@ -435,7 +455,10 @@ mod tests {
     #[test]
     fn a_setting_goes_back_to_what_was_there() {
         let style = setting("outputStyle", json!("Concise"), false);
-        for start in [json!({"a": 1, "z": 2}), json!({"outputStyle": "Explanatory", "z": 2})] {
+        for start in [
+            json!({"a": 1, "z": 2}),
+            json!({"outputStyle": "Explanatory", "z": 2}),
+        ] {
             let mut settings = start.clone();
             assert!(!is_on(&settings, &style));
             let before = turn_on(&mut settings, &style);
@@ -451,7 +474,11 @@ mod tests {
 
     #[test]
     fn entries_of_a_list_are_added_and_only_those_taken_out() {
-        let deny = setting("permissions.deny", json!(["Edit(~/.ssh/**)", "Edit(x)"]), true);
+        let deny = setting(
+            "permissions.deny",
+            json!(["Edit(~/.ssh/**)", "Edit(x)"]),
+            true,
+        );
         let start = json!({"permissions": {"allow": ["a"], "deny": ["Edit(x)", "b"]}});
         let mut settings = start.clone();
         let before = turn_on(&mut settings, &deny);

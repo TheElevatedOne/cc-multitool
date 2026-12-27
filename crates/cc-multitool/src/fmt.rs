@@ -44,9 +44,9 @@ pub fn since(text: &str) -> Result<i64> {
     if let Ok(days) = text.parse::<i64>() {
         return Ok(cc_multitool_core::files::now() - days * 86_400);
     }
-    let day: NaiveDate = text
-        .parse()
-        .with_context(|| format!("`{text}` is neither a day such as 2026-01-31 nor a number of days"))?;
+    let day: NaiveDate = text.parse().with_context(|| {
+        format!("`{text}` is neither a day such as 2026-01-31 nor a number of days")
+    })?;
     let start = day.and_hms_opt(0, 0, 0).context("no such time")?;
     Ok(Local
         .from_local_datetime(&start)

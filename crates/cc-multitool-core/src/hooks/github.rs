@@ -166,7 +166,10 @@ mod tests {
             ("git clone https://github.com/a/b", true),
             ("git clone https://github.com.evil.org/a/b", false),
             ("git clone https://codeberg.org/a/b x", false),
-            ("GIT_TERMINAL_PROMPT=0 git ls-remote https://me@github.com/a/b", true),
+            (
+                "GIT_TERMINAL_PROMPT=0 git ls-remote https://me@github.com/a/b",
+                true,
+            ),
             ("git commit -m 'git push later'", false),
             ("git commit -F - <<'EOF'\nfix\ngit push\nEOF", false),
             ("git stash push", false),
