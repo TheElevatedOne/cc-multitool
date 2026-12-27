@@ -408,8 +408,9 @@ impl App {
             match left_out.len() {
                 0 => format!("{} is chosen.", profile.title),
                 n => format!(
-                    "{} is chosen. {n} of it stay off: not for this computer, or they need a detail or your yes.",
-                    profile.title
+                    "{} is chosen, without {n} {}: not for this computer, a detail is missing, or it asks first.",
+                    profile.title,
+                    if n == 1 { "entry" } else { "entries" },
                 ),
             },
             false,
