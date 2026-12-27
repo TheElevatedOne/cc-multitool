@@ -15,17 +15,18 @@ on:
 permissions:
   contents: read
 
+# A newer push makes the run of an older one pointless.
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+
 jobs:
-  check:
-    name: Check (Arch Linux)
+  version:
+    name: Version
     runs-on: ubuntu-24.04
-    container: archlinux:base-devel
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
-      - name: Install dependencies
-        run: pacman -Syu --noconfirm --needed git python rust
-
       - uses: actions/checkout@v4
 
       - name: Version
@@ -41,6 +42,17 @@ jobs:
             echo "::error::CHANGELOG.md has no \"## $version\" section"
             exit 1
           fi
+
+  check:
+    name: Check (Arch Linux)
+    needs: version
+    runs-on: ubuntu-24.04
+    container: archlinux:base-devel
+    steps:
+      - name: Install dependencies
+        run: pacman -Syu --noconfirm --needed git python rust
+
+      - uses: actions/checkout@v4
 
       - uses: actions/cache@v4
         with:
@@ -73,7 +85,7 @@ jobs:
 
   linux:
     name: Build (Linux ${{ matrix.arch }})
-    needs: check
+    needs: version
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
@@ -110,12 +122,12 @@ jobs:
 
       - name: Package
         run: |
-          packaging/make-release-tarball.sh "${{ needs.check.outputs.version }}" ${{ matrix.arch }} \
+          packaging/make-release-tarball.sh "${{ needs.version.outputs.version }}" ${{ matrix.arch }} \
             target/${{ matrix.target }}/release/cc-multitool
           tar -tzf dist/*.tar.gz
 
       - name: The install script
-        run: tests/install.sh "${{ needs.check.outputs.version }}" dist
+        run: tests/install.sh "${{ needs.version.outputs.version }}" dist
 
       - uses: actions/upload-artifact@v4
         with:
@@ -125,7 +137,7 @@ jobs:
 
   macos:
     name: Build (macOS ${{ matrix.arch }})
-    needs: check
+    needs: version
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     strategy:
@@ -163,11 +175,11 @@ jobs:
 
       - name: Package
         run: |
-          packaging/make-release-tarball.sh "${{ needs.check.outputs.version }}" ${{ matrix.arch }}
+          packaging/make-release-tarball.sh "${{ needs.version.outputs.version }}" ${{ matrix.arch }}
           tar -tzf dist/*.tar.gz
 
       - name: The install script
-        run: tests/install.sh "${{ needs.check.outputs.version }}" dist
+        run: tests/install.sh "${{ needs.version.outputs.version }}" dist
 
       - uses: actions/upload-artifact@v4
         with:
@@ -177,7 +189,7 @@ jobs:
 
   windows:
     name: Build (Windows x86_64)
-    needs: check
+    needs: version
     runs-on: windows-latest
     timeout-minutes: 45
     env:
@@ -214,11 +226,11 @@ jobs:
 
       - name: Package
         shell: powershell
-        run: packaging\make-release-zip.ps1 "${{ needs.check.outputs.version }}"
+        run: packaging\make-release-zip.ps1 "${{ needs.version.outputs.version }}"
 
       - name: The install script
         shell: bash
-        run: tests/install.sh "${{ needs.check.outputs.version }}" dist
+        run: tests/install.sh "${{ needs.version.outputs.version }}" dist
 
       - uses: actions/upload-artifact@v4
         with:
@@ -228,7 +240,7 @@ jobs:
 
   release:
     name: Publish release
-    needs: [check, linux, macos, windows]
+    needs: [version, check, linux, macos, windows]
     if: github.ref_type == 'tag'
     runs-on: ubuntu-24.04
     permissions:
