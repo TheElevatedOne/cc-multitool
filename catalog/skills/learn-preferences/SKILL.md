@@ -33,8 +33,9 @@ force. The program `cc-multitool` writes the files and the links: never edit the
    ```
 
    - Category: `output`, `working`, `git`, `languages`, `work`, `searching`, `desktop`, `system`, or a new one.
-   - Keep the user's meaning and their exceptions. Two to six short points, in the first person, each one something that
-     can be followed or broken.
+   - Keep the user's meaning and their exceptions. One to six short points, each one something that can be followed or broken,
+     written as the user tells it to you: "I" is the user, you are told what to do. "Put the date in front of the names of
+     files you create", not "of files I create".
    - It counts only for some work: add `--when "writing Go code" --paths "*.go, go.mod"`. Then it is read only when it is needed
      and costs almost nothing.
 3. Change one: `cc-multitool show ID` gives the text; send the new one with `cc-multitool new ID --replace`.

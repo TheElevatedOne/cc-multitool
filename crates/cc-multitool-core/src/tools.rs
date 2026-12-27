@@ -76,6 +76,12 @@ fn service_file(paths: &Paths) -> PathBuf {
     }
 }
 
+/// The directory of the services of the user.
+pub fn services(paths: &Paths) -> PathBuf {
+    let file = service_file(paths);
+    file.parent().unwrap_or(&paths.home).to_path_buf()
+}
+
 /// Whether a program is on this computer, wherever it came from.
 pub fn is_there(paths: &Paths, id: &str) -> bool {
     match id {
@@ -357,7 +363,12 @@ pub fn install(
 ) -> Result<Vec<String>> {
     if id == SERVICE {
         tell("Setting up the manager session");
-        run(paths, "cc-manager", &["manager", "setup", "--service"])?;
+        if let Err(error) = run(paths, "cc-manager", &["manager", "setup", "--service"]) {
+            // Without systemd, for one. Half of it may be there.
+            let _ = run(paths, "cc-manager", &["manager", "service", "off"]);
+            let _ = fs::remove_file(service_file(paths));
+            return Err(error);
+        }
         manifest.tools.insert(id.into(), Tool::default());
         return Ok(Vec::new());
     }
@@ -433,7 +444,11 @@ pub fn remove(paths: &Paths, manifest: &mut Manifest, id: &str) -> Result<()> {
         return Ok(());
     };
     match id {
-        SERVICE => run(paths, "cc-manager", &["manager", "service", "off"])?,
+        SERVICE => {
+            run(paths, "cc-manager", &["manager", "service", "off"])?;
+            // Its rights and its skill; an older version may not know how.
+            let _ = run(paths, "cc-manager", &["manager", "--clear"]);
+        }
         HW => run(paths, "cc-hw", &["uninstall", "--yes"])?,
         _ => {}
     }

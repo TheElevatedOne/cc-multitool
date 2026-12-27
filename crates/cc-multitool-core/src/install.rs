@@ -823,7 +823,6 @@ pub fn uninstall(system: &System, tools: bool, purge: bool) -> Result<Plan> {
     }
 
     commands(system, &Selection::new(), &mut plan);
-    plan.step("Looking at settings.json once more", Act::SettingsTidy);
 
     let mut removed = 0;
     let mut kept = Vec::new();
@@ -885,6 +884,8 @@ pub fn uninstall(system: &System, tools: bool, purge: bool) -> Result<Plan> {
             plan.take(system, &path);
         }
     }
+    // After cc-hw, which has entries of its own there.
+    plan.step("Looking at settings.json once more", Act::SettingsTidy);
     plan.step("Removing what this program remembers", Act::State(purge));
     if purge {
         lines.push(format!(
@@ -958,6 +959,7 @@ fn missing_directories(paths: &Paths) -> BTreeSet<String> {
         &paths.cache,
         &paths.bin(),
         &paths.local.join("share"),
+        &tools::services(paths),
     ];
     used.iter()
         .flat_map(|dir| dir.ancestors())

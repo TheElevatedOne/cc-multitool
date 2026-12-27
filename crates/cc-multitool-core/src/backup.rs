@@ -32,8 +32,17 @@ pub fn list(paths: &Paths) -> Vec<String> {
         .filter(|e| e.path().join("index.json").is_file())
         .map(|e| e.file_name().to_string_lossy().into_owned())
         .collect();
-    out.sort();
+    out.sort_by_cached_key(|name| parts(name));
     out
+}
+
+/// The time in a name, and which one of that second it is: `2026-01-31_10-20-30_2`.
+fn parts(name: &str) -> (String, u32) {
+    let (stamp, number) = name
+        .split_at_checked("2026-01-31_10-20-30".len())
+        .unwrap_or((name, ""));
+    let number = number.trim_start_matches('_').parse().unwrap_or(1);
+    (stamp.to_string(), number)
 }
 
 #[cfg(unix)]
@@ -48,12 +57,11 @@ fn only_mine(_dir: &Path) {}
 /// Copies the files, and notes those that are not there yet. Returns the name of the backup.
 pub fn make(paths: &Paths, touched: &BTreeSet<PathBuf>) -> Result<String> {
     let stamp = chrono::Local::now().format("%Y-%m-%d_%H-%M-%S").to_string();
-    let mut name = stamp.clone();
-    let mut n = 2;
-    while dir(paths).join(&name).exists() {
-        name = format!("{stamp}_{n}");
-        n += 1;
-    }
+    let same = list(paths).last().map(|name| parts(name));
+    let name = match same {
+        Some((last, number)) if last == stamp => format!("{stamp}_{}", number + 1),
+        _ => stamp,
+    };
     let to = dir(paths).join(&name);
     fs::create_dir_all(&to).with_context(|| format!("cannot make {}", to.display()))?;
     only_mine(&dir(paths));
@@ -130,6 +138,22 @@ pub fn restore(paths: &Paths, name: Option<&str>) -> Result<Vec<String>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_newest_is_the_last_also_within_a_second() {
+        let home = files::testing::Dir::new();
+        let paths = Paths::of(home.0.clone(), None);
+        let file = home.0.join("a.md");
+        for n in 0..25 {
+            files::write(&file, n.to_string().as_bytes()).unwrap();
+            let name = make(&paths, &BTreeSet::from([file.clone()])).unwrap();
+            assert_eq!(list(&paths).last(), Some(&name));
+        }
+        assert_eq!(list(&paths).len(), KEEP);
+        files::write(&file, b"changed").unwrap();
+        restore(&paths, None).unwrap();
+        assert_eq!(files::read(&file).unwrap(), "24");
+    }
 
     #[test]
     fn files_come_back_and_new_ones_go() {

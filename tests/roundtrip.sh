@@ -253,6 +253,7 @@ else
   cc enable output/short-replies --yes
   cc uninstall --tools --purge --yes
   has "$HOME/calls" "cc-manager manager service off"
+  has "$HOME/calls" "cc-manager manager --clear"
   rm "$HOME/calls"
   same "the programs"
 fi
