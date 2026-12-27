@@ -1,6 +1,86 @@
+# Entries of ~/.claude/settings.json. `key` is a path in it, `add` adds to a list.
+
 [[setting]]
 id = "concise"
 title = "Concise output style"
-summary = "x"
+summary = "Claude Code's own style for short answers: the result first, no recap"
 key = "outputStyle"
 value = "Concise"
+
+[[setting]]
+id = "short-command-output"
+title = "Shorter command output"
+summary = "Output over 10,000 characters goes to a file, Claude gets the start and the path"
+key = "bashOutputMaxChars"
+value = 10000
+
+[[setting]]
+id = "protected-keys"
+title = "Protected keys"
+summary = "Claude's file tools cannot change SSH and GPG keys or its own login"
+key = "permissions.deny"
+add = true
+value = ["Edit(~/.ssh/**)", "Edit(~/.gnupg/**)", "Edit(~/.claude/.credentials.json)"]
+
+[[setting]]
+id = "no-attribution"
+title = "No Claude in commits"
+summary = "Commits and pull requests get no lines about Claude"
+key = "attribution"
+value = { commit = "", pr = "", sessionUrl = false }
+
+[[setting]]
+id = "project-memory-only"
+title = "No automatic memory"
+summary = "For those who use the project memory: Claude Code keeps no notes of its own"
+key = "autoMemoryEnabled"
+value = false
+
+[[setting]]
+id = "compact-later"
+title = "Compacts later"
+summary = "At 500,000 tokens, with models that hold that much. Forgets less, uses more of the limits"
+key = "autoCompactWindow"
+value = 500000
+
+[[setting]]
+id = "keep-conversations"
+title = "Keeps conversations a year"
+summary = "Claude Code deletes them after 30 days otherwise"
+key = "cleanupPeriodDays"
+value = 365
+
+[[setting]]
+id = "remote-control"
+title = "Remote Control in every session"
+summary = "Follow and answer every session from the phone or claude.ai"
+key = "remoteControlAtStartup"
+value = true
+
+[[setting]]
+id = "phone-done"
+title = "Phone: when something is done"
+summary = "Claude may send a notification to the phone; needs Remote Control"
+key = "agentPushNotifEnabled"
+value = true
+
+[[setting]]
+id = "phone-question"
+title = "Phone: when Claude waits for you"
+summary = "A question or a permission shows up on the phone; needs Remote Control"
+key = "inputNeededNotifEnabled"
+value = true
+
+[[setting]]
+id = "quiet-terminal"
+title = "No notifications on the computer"
+summary = "The terminal does not ring and shows no message when Claude is done"
+key = "preferredNotifChannel"
+value = "notifications_disabled"
+
+[[setting]]
+id = "no-tips"
+title = "No tips while it works"
+summary = "Hides the tips beside the spinner"
+key = "spinnerTipsEnabled"
+value = false

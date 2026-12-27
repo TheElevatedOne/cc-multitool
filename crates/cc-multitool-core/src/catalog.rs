@@ -135,3 +135,89 @@ pub fn profiles() -> &'static [Profile] {
         out
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{details, header, items, manifest::Manifest, paths::Paths, prefs::Preference};
+    use std::collections::BTreeSet;
+
+    fn shown(id: &str, title: &str, summary: &str) {
+        let (title, summary) = (title.chars().count(), summary.chars().count());
+        assert!((1..=36).contains(&title), "{id}: the title has {title} characters");
+        assert!((1..=92).contains(&summary), "{id}: the summary has {summary} characters");
+    }
+
+    #[test]
+    fn every_entry_fits_into_the_menu_and_names_what_exists() {
+        let dir = crate::files::testing::Dir::new();
+        let paths = Paths::of(dir.0.clone(), None);
+        let items = items::all(&paths, &Default::default(), &Manifest::default());
+        let ids: BTreeSet<&str> = items.iter().map(|i| i.id.as_str()).collect();
+        assert_eq!(ids.len(), items.len(), "an id is there twice");
+        for item in &items {
+            shown(&item.id, &item.title, &item.summary);
+            assert!(!item.text.is_empty(), "{} has no text", item.id);
+            for other in item.conflicts.iter().chain(&item.requires) {
+                assert!(ids.contains(other.as_str()), "{} names {other}", item.id);
+            }
+        }
+        for page in items::pages(&items) {
+            assert!(categories().iter().any(|c| c.id == page.id), "{} has no title", page.id);
+        }
+        for profile in profiles() {
+            shown(&profile.title, &profile.title, &profile.summary);
+            for (id, _) in profile.selection().unwrap() {
+                assert!(ids.contains(id.as_str()), "{} has {id}", profile.title);
+                let item = items.iter().find(|i| i.id == id).unwrap();
+                for other in &item.conflicts {
+                    let both = profile.on.contains(other);
+                    assert!(!both, "{} has {id} and {other}", profile.title);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn every_text_is_whole() {
+        let keys: BTreeSet<&str> = fields().iter().map(|f| f.key.as_str()).collect();
+        for (id, text) in preferences() {
+            let pref = Preference::read(id, text, crate::prefs::Origin::Catalogue);
+            let (header, body) = header::split(text);
+            assert!(header.get("title").is_some(), "{id} has no title");
+            assert!(body.starts_with("# "), "{id} has no heading");
+            assert!(categories().iter().any(|c| c.id == pref.category()), "{id}");
+            for key in details::missing(body, &Default::default()) {
+                assert!(keys.contains(key.as_str()), "{id} asks for {key}");
+            }
+            if pref.load == crate::prefs::Load::OnDemand {
+                assert!(header.get("when").is_some(), "{id} does not say when");
+            }
+            // Two or three hundred tokens: what is on in every session has to be short.
+            assert!(pref.tokens() < 480, "{id} has {} tokens", pref.tokens());
+            assert!(body.lines().all(|l| l.chars().count() <= 200), "{id} has a long line");
+        }
+        for name in skills() {
+            let files = files_below(&format!("skills/{name}"));
+            let (_, text) = files.iter().find(|(path, _)| path == "SKILL.md").unwrap();
+            let (header, body) = header::split(std::str::from_utf8(text).unwrap());
+            assert_eq!(header.get("name"), Some(name.as_str()));
+            let description = header.get("description").unwrap().chars().count();
+            assert!((80..=1024).contains(&description), "{name}: {description}");
+            for key in details::missing(body, &Default::default()) {
+                assert!(keys.contains(key.as_str()), "{name} asks for {key}");
+            }
+            // The files it speaks of are there.
+            for word in body.split(['(', ')', '`', ' ', '\n']) {
+                if word.starts_with("scripts/") || word.starts_with("references/") {
+                    let there = files.iter().any(|(path, _)| path == word || path.starts_with(word));
+                    assert!(there, "{name}: {word}");
+                }
+            }
+        }
+        for name in commands() {
+            let files = files_below(&format!("marketplace/plugins/{name}"));
+            assert!(files.iter().any(|(path, _)| path == "hooks/hooks.json"), "{name}");
+        }
+    }
+}

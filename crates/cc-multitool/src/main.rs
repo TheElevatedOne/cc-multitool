@@ -6,7 +6,7 @@ use anyhow::{Context, Result, bail};
 use cc_multitool_core::{
     backup, catalog,
     config::Config,
-    details, doctor,
+    details, doctor, guess,
     hooks::{self, Answer, Call, Here},
     install::{self, Plan, Program, Wanted},
     items::{self, Kind},
@@ -83,6 +83,18 @@ enum Cmd {
     Disable {
         #[arg(required = true, value_name = "ID")]
         ids: Vec<String>,
+        #[command(flatten)]
+        ask: Ask,
+    },
+    /// Fill in one of your details: `set projects_dir ~/projects`
+    Set {
+        /// `cc-multitool list details` shows them
+        key: String,
+        /// An empty text clears it
+        value: String,
+        /// Add to what is there, after a comma
+        #[arg(long)]
+        add: bool,
         #[command(flatten)]
         ask: Ask,
     },
@@ -269,13 +281,21 @@ fn run(cli: Cli) -> Result<ExitCode> {
             ask,
         }) => {
             let mut system = load()?;
+            // The first time, details that this computer knows need not be typed.
+            let mut found = Vec::new();
+            if !paths.config_toml().exists() {
+                for (key, value) in guess::all(&paths) {
+                    if !set.iter().any(|s| s.starts_with(&format!("{key}="))) {
+                        found.push(format!("{key} = {value}"));
+                        system.config.details.insert(key, value);
+                    }
+                }
+            }
             for entry in &set {
                 let (key, value) = entry
                     .split_once('=')
                     .with_context(|| format!("`{entry}` is not KEY=VALUE"))?;
-                if !catalog::fields().iter().any(|f| f.key == key) {
-                    bail!("there is no detail `{key}`; `cc-multitool list details` shows them");
-                }
+                detail(key)?;
                 system.config.details.insert(key.into(), value.into());
             }
             let chosen = match (&profile, &config) {
@@ -301,6 +321,12 @@ fn run(cli: Cli) -> Result<ExitCode> {
             let mut plan = install::plan(&System::load(&paths)?, &wanted, &program()?)?;
             for entry in left_out {
                 plan.notes.push(format!("Not switched on: {entry}"));
+            }
+            if !found.is_empty() {
+                plan.notes.push(format!(
+                    "Found on this computer: {}. `cc-multitool set KEY VALUE` changes it.",
+                    found.join(", ")
+                ));
             }
             carry_out(&paths, &plan, ask)
         }
@@ -346,6 +372,30 @@ fn run(cli: Cli) -> Result<ExitCode> {
                     system.item(id).with_context(|| no_entry(id))?;
                 }
                 system::turn_off(&mut wanted.on, &system.items, id);
+            }
+            let plan = install::plan(&system, &wanted, &program()?)?;
+            carry_out(&paths, &plan, Ask { yes: true, ..ask })
+        }
+        Some(Cmd::Set {
+            key,
+            value,
+            add,
+            ask,
+        }) => {
+            detail(&key)?;
+            let system = load()?;
+            let mut wanted = Wanted::now(&system);
+            let details = &mut wanted.config.details;
+            let old = details.get(&key).map_or("", |v| v.trim()).to_string();
+            let value = match value.trim() {
+                new if add && old.split(", ").any(|v| v == new) => old,
+                new if add && !old.is_empty() && !new.is_empty() => format!("{old}, {new}"),
+                new => new.to_string(),
+            };
+            if value.is_empty() {
+                details.remove(&key);
+            } else {
+                details.insert(key, value);
             }
             let plan = install::plan(&system, &wanted, &program()?)?;
             carry_out(&paths, &plan, Ask { yes: true, ..ask })
@@ -507,6 +557,14 @@ fn run(cli: Cli) -> Result<ExitCode> {
         Some(Cmd::Statusline) => Ok(status_line()),
         Some(Cmd::Hook { id, args }) => Ok(hook(&id, &args)),
     }
+}
+
+/// Whether there is such a field in "Your details".
+fn detail(key: &str) -> Result<()> {
+    if catalog::fields().iter().any(|f| f.key == key) {
+        return Ok(());
+    }
+    bail!("there is no detail `{key}`; `cc-multitool list details` shows them")
 }
 
 fn no_entry(id: &str) -> String {

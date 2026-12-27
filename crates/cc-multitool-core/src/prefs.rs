@@ -48,6 +48,8 @@ pub struct Preference {
     pub needs: Vec<String>,
     /// Preferences that say the opposite.
     pub conflicts: Vec<String>,
+    /// What is switched on with it: `skill/learn-preferences`.
+    pub requires: Vec<String>,
     pub order: i32,
     /// The file as it is, or as it will be.
     pub text: String,
@@ -116,6 +118,7 @@ impl Preference {
             repeat: header.is("repeat"),
             needs: header.list("needs"),
             conflicts: header.list("conflicts"),
+            requires: header.list("requires"),
             order: header
                 .get("order")
                 .and_then(|o| o.parse().ok())

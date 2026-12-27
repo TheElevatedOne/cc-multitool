@@ -153,7 +153,7 @@ fn of_preference(pref: &Preference, config: &Config) -> Item {
         blocked,
         hint,
         conflicts: pref.conflicts.clone(),
-        requires: Vec::new(),
+        requires: pref.requires.clone(),
         tokens: pref.tokens(),
     }
 }
@@ -257,6 +257,7 @@ pub fn all(paths: &Paths, config: &Config, manifest: &Manifest) -> Vec<Item> {
             header.get("summary").unwrap_or(""),
             body.trim_end().to_string(),
         );
+        item.requires = header.list("requires");
         // Of a skill only the description is in every session.
         item.tokens = details::fill(header.get("description").unwrap_or(""), &config.details)
             .chars()

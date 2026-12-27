@@ -1,0 +1,5 @@
+{
+  "name": "info",
+  "version": "1.1.0",
+  "description": "/info saves something to memory, or hands it over while Claude works"
+}

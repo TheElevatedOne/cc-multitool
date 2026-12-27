@@ -1,4 +1,10 @@
 title = "Minimal"
-summary = "x"
-order = 1
-on = ["output/short-replies"]
+summary = "Short replies, filtered output, the status line"
+order = 20
+
+on = [
+  "output/short-replies",
+  "output/filter-tool-output",
+  "hook/rules-reminder",
+  "hook/statusline",
+]

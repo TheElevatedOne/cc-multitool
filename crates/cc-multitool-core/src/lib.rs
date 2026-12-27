@@ -14,6 +14,7 @@ pub mod config;
 pub mod details;
 pub mod doctor;
 pub mod files;
+pub mod guess;
 pub mod header;
 pub mod hooks;
 pub mod install;

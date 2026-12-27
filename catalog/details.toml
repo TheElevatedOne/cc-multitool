@@ -1,5 +1,67 @@
+# "Your details". A line of a preference whose detail is empty is left out.
+
 [[field]]
 key = "projects_dir"
-title = "Your projects"
-help = "x"
+title = "Projects folder"
+help = "The folder your projects are in. Used for project memory, trusted folders and names that dictation garbles."
 example = "~/projects"
+
+[[field]]
+key = "github_user"
+title = "GitHub account"
+help = "The account your repositories belong to."
+example = "octocat"
+
+[[field]]
+key = "license"
+title = "Licence of new projects"
+help = "Used for new public repositories. Without it: GPL-3.0-or-later."
+example = "MIT"
+
+[[field]]
+key = "screenshots_dir"
+title = "Screenshots folder"
+help = "Where \"the latest screenshot\" is."
+example = "~/Pictures/Screenshots"
+
+[[field]]
+key = "recordings_dir"
+title = "Screen recordings folder"
+help = "Where \"the recording\" is."
+example = "~/Videos"
+
+[[field]]
+key = "mixups"
+title = "Dictation mix-ups"
+help = "Words your dictation gets wrong: heard → meant, separated by commas."
+example = "\"cash\" → cache, \"jason\" → JSON"
+
+[[field]]
+key = "country"
+title = "Country"
+help = "Where shops have to deliver to when Claude looks for products."
+example = "Austria"
+
+[[field]]
+key = "thunderstore_team"
+title = "Thunderstore team"
+help = "The team your Unity mods are published under."
+example = "MyTeam"
+
+[[field]]
+key = "aur_user"
+title = "AUR account"
+help = "Your account on the Arch User Repository."
+example = "octocat"
+
+[[field]]
+key = "aur_key"
+title = "SSH key for the AUR"
+help = "The private key file for uploads to the AUR. Only its path is written down."
+example = "~/.ssh/aur"
+
+[[field]]
+key = "aur_repo"
+title = "Repository of your AUR packages"
+help = "A GitHub repository whose workflows update your packages on the AUR, if you have one."
+example = "octocat/aur-packages"

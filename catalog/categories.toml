@@ -1,4 +1,67 @@
+# The pages of the menu, in this order. A folder in ~/.claude/claude.d that is not listed here
+# gets a page of its own.
+
 [[category]]
 id = "output"
 title = "Output and tokens"
-summary = "How much Claude writes"
+summary = "How much Claude writes and reads"
+
+[[category]]
+id = "working"
+title = "Way of working"
+summary = "When it asks, what it remembers, how it checks its work"
+
+[[category]]
+id = "git"
+title = "Git and publishing"
+summary = "Commits, releases, repositories, packages"
+
+[[category]]
+id = "languages"
+title = "Programming languages"
+summary = "Read when Claude works with the language"
+
+[[category]]
+id = "work"
+title = "Kinds of work"
+summary = "Read when Claude does this kind of work"
+
+[[category]]
+id = "searching"
+title = "Searching"
+summary = "In code, on the web, for products"
+
+[[category]]
+id = "desktop"
+title = "Desktop control"
+summary = "Windows, screenshots and your running programs"
+
+[[category]]
+id = "system"
+title = "System management"
+summary = "Power, keys, devices, installing, memory"
+
+[[category]]
+id = "own"
+title = "Your own preferences"
+summary = "Files you put right into claude.d"
+
+[[category]]
+id = "hooks"
+title = "Guards and hooks"
+summary = "What happens by itself: limits, reminders, status line"
+
+[[category]]
+id = "settings"
+title = "Claude Code settings"
+summary = "Entries in settings.json"
+
+[[category]]
+id = "skills"
+title = "Commands and skills"
+summary = "Instructions Claude loads when it needs them"
+
+[[category]]
+id = "tools"
+title = "Programs"
+summary = "CC Manager and cc-hw, installed into your home folder"
