@@ -16,7 +16,8 @@ import os
 import re
 import sys
 import tarfile
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler
+from socketserver import TCPServer
 
 HOME = os.environ.get("USERPROFILE" if os.name == "nt" else "HOME", "")
 
@@ -154,10 +155,11 @@ class Releases(BaseHTTPRequestHandler):
 def releases(directory, archives=None):
     Releases.directory = directory
     Releases.archives = archives
-    server = HTTPServer(("127.0.0.1", 0), Releases)
+    # Not HTTPServer: that one asks the name server for the name of 127.0.0.1, which can take many seconds on a Mac.
+    server = TCPServer(("127.0.0.1", 0), Releases)
     part = os.path.join(directory, "address.part")
     with open(part, "w", encoding="utf-8") as file:
-        file.write(f"http://127.0.0.1:{server.server_port}")
+        file.write(f"http://127.0.0.1:{server.server_address[1]}")
     os.rename(part, os.path.join(directory, "address"))
     server.serve_forever()
 

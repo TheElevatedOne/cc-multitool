@@ -14,7 +14,11 @@ python=$(command -v python3 || command -v python)
 echo "$version" > "$dir/version"
 "$python" "$here/stand-ins.py" releases "$dir" "$archives" &
 server=$!
-for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do [ -e "$dir/address" ] || sleep 0.2; done
+tries=0
+until [ -e "$dir/address" ] || [ "$tries" -ge 150 ] || ! kill -0 "$server" 2> /dev/null; do
+  tries=$((tries + 1))
+  sleep 0.2
+done
 CC_MULTITOOL_RELEASES=$(cat "$dir/address")
 HOME="$dir/home"
 mkdir "$HOME"
