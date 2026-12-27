@@ -61,7 +61,10 @@ impl System {
         }
         for item in &items {
             let is_on = match item.kind {
-                Kind::Command => plugins::is_on(&settings, &item.id["command/".len()..]),
+                Kind::Command => {
+                    plugins::is_on(&settings, &item.id["command/".len()..])
+                        || manifest.waiting.contains(&item.id)
+                }
                 Kind::Skill => {
                     let file = paths.skills().join(&item.id["skill/".len()..]);
                     let file = file.join("SKILL.md");

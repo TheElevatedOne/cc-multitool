@@ -1,0 +1,552 @@
+#compdef cc-multitool
+
+autoload -U is-at-least
+
+_cc-multitool() {
+    typeset -A opt_args
+    typeset -a _arguments_options
+    local ret=1
+
+    if is-at-least 5.2; then
+        _arguments_options=(-s -S -C)
+    else
+        _arguments_options=(-s -C)
+    fi
+
+    local context curcontext="$curcontext" state line
+    _arguments "${_arguments_options[@]}" : \
+'-h[Print help]' \
+'--help[Print help]' \
+'-V[Print version]' \
+'--version[Print version]' \
+":: :_cc-multitool_commands" \
+"*::: :->cc-multitool" \
+&& ret=0
+    case $state in
+    (cc-multitool)
+        words=($line[1] "${words[@]}")
+        (( CURRENT += 1 ))
+        curcontext="${curcontext%:*:*}:cc-multitool-command-$line[1]:"
+        case $line[1] in
+            (install)
+_arguments "${_arguments_options[@]}" : \
+'(-c --config)-p+[One of the profiles that \`list profiles\` shows]:PROFILE:_default' \
+'(-c --config)--profile=[One of the profiles that \`list profiles\` shows]:PROFILE:_default' \
+'-c+[A file made with "Save configuration" or with \`save\`]:FILE:_files' \
+'--config=[A file made with "Save configuration" or with \`save\`]:FILE:_files' \
+'*--set=[Fill in one of your details, such as projects_dir=~/projects; can be given several times]:KEY=VALUE:_default' \
+'-y[Do it without asking]' \
+'--yes[Do it without asking]' \
+'-n[Only show what would be done]' \
+'--dry-run[Only show what would be done]' \
+'-h[Print help]' \
+'--help[Print help]' \
+&& ret=0
+;;
+(list)
+_arguments "${_arguments_options[@]}" : \
+'--on[Only what is on]' \
+'-h[Print help]' \
+'--help[Print help]' \
+'::page -- A page such as `languages`, or `profiles`, `details`, `backups`:_default' \
+&& ret=0
+;;
+(ls)
+_arguments "${_arguments_options[@]}" : \
+'--on[Only what is on]' \
+'-h[Print help]' \
+'--help[Print help]' \
+'::page -- A page such as `languages`, or `profiles`, `details`, `backups`:_default' \
+&& ret=0
+;;
+(show)
+_arguments "${_arguments_options[@]}" : \
+'-h[Print help]' \
+'--help[Print help]' \
+':id -- Its id, as `list` prints it:_default' \
+&& ret=0
+;;
+(enable)
+_arguments "${_arguments_options[@]}" : \
+'(--on-demand)--always[Load a preference in every session]' \
+'--on-demand[Load a preference only when it is needed]' \
+'-y[Do it without asking]' \
+'--yes[Do it without asking]' \
+'-n[Only show what would be done]' \
+'--dry-run[Only show what would be done]' \
+'-h[Print help]' \
+'--help[Print help]' \
+'*::ids:_default' \
+&& ret=0
+;;
+(disable)
+_arguments "${_arguments_options[@]}" : \
+'-y[Do it without asking]' \
+'--yes[Do it without asking]' \
+'-n[Only show what would be done]' \
+'--dry-run[Only show what would be done]' \
+'-h[Print help]' \
+'--help[Print help]' \
+'*::ids:_default' \
+&& ret=0
+;;
+(set)
+_arguments "${_arguments_options[@]}" : \
+'--add[Add to what is there, after a comma]' \
+'-y[Do it without asking]' \
+'--yes[Do it without asking]' \
+'-n[Only show what would be done]' \
+'--dry-run[Only show what would be done]' \
+'-h[Print help]' \
+'--help[Print help]' \
+':key -- `cc-multitool list details` shows them:_default' \
+':value -- An empty text clears it:_default' \
+&& ret=0
+;;
+(new)
+_arguments "${_arguments_options[@]}" : \
+'-m+[What it says, in markdown; without it the text is read from the standard input]:TEXT:_default' \
+'--text=[What it says, in markdown; without it the text is read from the standard input]:TEXT:_default' \
+'-t+[Its name in the menu]:TITLE:_default' \
+'--title=[Its name in the menu]:TITLE:_default' \
+'-w+[The work it is for; it is then loaded only before such work]:WHEN:_default' \
+'--when=[The work it is for; it is then loaded only before such work]:WHEN:_default' \
+'-p+[Files that show that such work has begun\: "*.rs, Cargo.toml"]:PATHS:_default' \
+'--paths=[Files that show that such work has begun\: "*.rs, Cargo.toml"]:PATHS:_default' \
+'--replace[Replace a file that is there already]' \
+'-h[Print help]' \
+'--help[Print help]' \
+':id -- The folder and the name\: `git/signed-commits`. A new folder is a new page:_default' \
+&& ret=0
+;;
+(split)
+_arguments "${_arguments_options[@]}" : \
+'-y[Do it without asking]' \
+'--yes[Do it without asking]' \
+'-n[Only show what would be done]' \
+'--dry-run[Only show what would be done]' \
+'-h[Print help]' \
+'--help[Print help]' \
+&& ret=0
+;;
+(save)
+_arguments "${_arguments_options[@]}" : \
+'-h[Print help]' \
+'--help[Print help]' \
+':file:_files' \
+&& ret=0
+;;
+(prompts)
+_arguments "${_arguments_options[@]}" : \
+'-s+[Only since a day\: 2026-01-31, or the last days\: 30]:SINCE:_default' \
+'--since=[Only since a day\: 2026-01-31, or the last days\: 30]:SINCE:_default' \
+'-p+[Only of projects whose path contains this]:PROJECT:_default' \
+'--project=[Only of projects whose path contains this]:PROJECT:_default' \
+'-r[What comes up again and again, instead of all of them]' \
+'--repeats[What comes up again and again, instead of all of them]' \
+'-h[Print help]' \
+'--help[Print help]' \
+&& ret=0
+;;
+(usage)
+_arguments "${_arguments_options[@]}" : \
+'--ask[Ask Claude'\''s usage endpoint first]' \
+'-h[Print help]' \
+'--help[Print help]' \
+&& ret=0
+;;
+(doctor)
+_arguments "${_arguments_options[@]}" : \
+'-h[Print help]' \
+'--help[Print help]' \
+&& ret=0
+;;
+(update)
+_arguments "${_arguments_options[@]}" : \
+'-y[Do it without asking]' \
+'--yes[Do it without asking]' \
+'-n[Only show what would be done]' \
+'--dry-run[Only show what would be done]' \
+'-h[Print help]' \
+'--help[Print help]' \
+&& ret=0
+;;
+(restore)
+_arguments "${_arguments_options[@]}" : \
+'-h[Print help]' \
+'--help[Print help]' \
+'::name -- Its name, as `list backups` prints it; without one the newest:_default' \
+&& ret=0
+;;
+(uninstall)
+_arguments "${_arguments_options[@]}" : \
+'--tools[CC Manager and cc-hw too]' \
+'--purge[Your details, the configuration and the backups too]' \
+'-y[Do it without asking]' \
+'--yes[Do it without asking]' \
+'-n[Only show what would be done]' \
+'--dry-run[Only show what would be done]' \
+'-h[Print help]' \
+'--help[Print help]' \
+&& ret=0
+;;
+(completions)
+_arguments "${_arguments_options[@]}" : \
+'-h[Print help]' \
+'--help[Print help]' \
+':shell:(bash zsh fish powershell)' \
+&& ret=0
+;;
+(statusline)
+_arguments "${_arguments_options[@]}" : \
+'-h[Print help]' \
+'--help[Print help]' \
+&& ret=0
+;;
+(hook)
+_arguments "${_arguments_options[@]}" : \
+'-h[Print help]' \
+'--help[Print help]' \
+':id:_default' \
+'*::args:_default' \
+&& ret=0
+;;
+(help)
+_arguments "${_arguments_options[@]}" : \
+":: :_cc-multitool__subcmd__help_commands" \
+"*::: :->help" \
+&& ret=0
+
+    case $state in
+    (help)
+        words=($line[1] "${words[@]}")
+        (( CURRENT += 1 ))
+        curcontext="${curcontext%:*:*}:cc-multitool-help-command-$line[1]:"
+        case $line[1] in
+            (install)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(list)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(show)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(enable)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(disable)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(set)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(new)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(split)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(save)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(prompts)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(usage)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(doctor)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(update)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(restore)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(uninstall)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(completions)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(statusline)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(hook)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(help)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+        esac
+    ;;
+esac
+;;
+        esac
+    ;;
+esac
+}
+
+(( $+functions[_cc-multitool_commands] )) ||
+_cc-multitool_commands() {
+    local commands; commands=(
+'install:Install a profile without the menu' \
+'list:List what there is and what is on' \
+'ls:List what there is and what is on' \
+'show:Print what an entry says' \
+'enable:Switch entries on' \
+'disable:Switch entries off' \
+'set:Fill in one of your details\: \`set projects_dir ~/projects\`' \
+'new:Write a new preference and switch it on' \
+'split:Take the sections of your CLAUDE.md apart into files that can be switched on and off' \
+'save:Save what is on, your details and numbers to a file for another computer' \
+'prompts:List what you have asked Claude for in all projects' \
+'usage:Show how much of the usage limits is used' \
+'doctor:Look for what keeps the installation from working' \
+'update:Bring everything that is installed to the version of this program' \
+'restore:Put files back from a backup; every change makes one' \
+'uninstall:Remove everything this program has installed' \
+'completions:Print a shell completion script' \
+'statusline:Draw the status line of Claude Code' \
+'hook:Answer a hook of Claude Code' \
+'help:Print this message or the help of the given subcommand(s)' \
+    )
+    _describe -t commands 'cc-multitool commands' commands "$@"
+}
+(( $+functions[_cc-multitool__subcmd__completions_commands] )) ||
+_cc-multitool__subcmd__completions_commands() {
+    local commands; commands=()
+    _describe -t commands 'cc-multitool completions commands' commands "$@"
+}
+(( $+functions[_cc-multitool__subcmd__disable_commands] )) ||
+_cc-multitool__subcmd__disable_commands() {
+    local commands; commands=()
+    _describe -t commands 'cc-multitool disable commands' commands "$@"
+}
+(( $+functions[_cc-multitool__subcmd__doctor_commands] )) ||
+_cc-multitool__subcmd__doctor_commands() {
+    local commands; commands=()
+    _describe -t commands 'cc-multitool doctor commands' commands "$@"
+}
+(( $+functions[_cc-multitool__subcmd__enable_commands] )) ||
+_cc-multitool__subcmd__enable_commands() {
+    local commands; commands=()
+    _describe -t commands 'cc-multitool enable commands' commands "$@"
+}
+(( $+functions[_cc-multitool__subcmd__help_commands] )) ||
+_cc-multitool__subcmd__help_commands() {
+    local commands; commands=(
+'install:Install a profile without the menu' \
+'list:List what there is and what is on' \
+'show:Print what an entry says' \
+'enable:Switch entries on' \
+'disable:Switch entries off' \
+'set:Fill in one of your details\: \`set projects_dir ~/projects\`' \
+'new:Write a new preference and switch it on' \
+'split:Take the sections of your CLAUDE.md apart into files that can be switched on and off' \
+'save:Save what is on, your details and numbers to a file for another computer' \
+'prompts:List what you have asked Claude for in all projects' \
+'usage:Show how much of the usage limits is used' \
+'doctor:Look for what keeps the installation from working' \
+'update:Bring everything that is installed to the version of this program' \
+'restore:Put files back from a backup; every change makes one' \
+'uninstall:Remove everything this program has installed' \
+'completions:Print a shell completion script' \
+'statusline:Draw the status line of Claude Code' \
+'hook:Answer a hook of Claude Code' \
+'help:Print this message or the help of the given subcommand(s)' \
+    )
+    _describe -t commands 'cc-multitool help commands' commands "$@"
+}
+(( $+functions[_cc-multitool__subcmd__help__subcmd__completions_commands] )) ||
+_cc-multitool__subcmd__help__subcmd__completions_commands() {
+    local commands; commands=()
+    _describe -t commands 'cc-multitool help completions commands' commands "$@"
+}
+(( $+functions[_cc-multitool__subcmd__help__subcmd__disable_commands] )) ||
+_cc-multitool__subcmd__help__subcmd__disable_commands() {
+    local commands; commands=()
+    _describe -t commands 'cc-multitool help disable commands' commands "$@"
+}
+(( $+functions[_cc-multitool__subcmd__help__subcmd__doctor_commands] )) ||
+_cc-multitool__subcmd__help__subcmd__doctor_commands() {
+    local commands; commands=()
+    _describe -t commands 'cc-multitool help doctor commands' commands "$@"
+}
+(( $+functions[_cc-multitool__subcmd__help__subcmd__enable_commands] )) ||
+_cc-multitool__subcmd__help__subcmd__enable_commands() {
+    local commands; commands=()
+    _describe -t commands 'cc-multitool help enable commands' commands "$@"
+}
+(( $+functions[_cc-multitool__subcmd__help__subcmd__help_commands] )) ||
+_cc-multitool__subcmd__help__subcmd__help_commands() {
+    local commands; commands=()
+    _describe -t commands 'cc-multitool help help commands' commands "$@"
+}
+(( $+functions[_cc-multitool__subcmd__help__subcmd__hook_commands] )) ||
+_cc-multitool__subcmd__help__subcmd__hook_commands() {
+    local commands; commands=()
+    _describe -t commands 'cc-multitool help hook commands' commands "$@"
+}
+(( $+functions[_cc-multitool__subcmd__help__subcmd__install_commands] )) ||
+_cc-multitool__subcmd__help__subcmd__install_commands() {
+    local commands; commands=()
+    _describe -t commands 'cc-multitool help install commands' commands "$@"
+}
+(( $+functions[_cc-multitool__subcmd__help__subcmd__list_commands] )) ||
+_cc-multitool__subcmd__help__subcmd__list_commands() {
+    local commands; commands=()
+    _describe -t commands 'cc-multitool help list commands' commands "$@"
+}
+(( $+functions[_cc-multitool__subcmd__help__subcmd__new_commands] )) ||
+_cc-multitool__subcmd__help__subcmd__new_commands() {
+    local commands; commands=()
+    _describe -t commands 'cc-multitool help new commands' commands "$@"
+}
+(( $+functions[_cc-multitool__subcmd__help__subcmd__prompts_commands] )) ||
+_cc-multitool__subcmd__help__subcmd__prompts_commands() {
+    local commands; commands=()
+    _describe -t commands 'cc-multitool help prompts commands' commands "$@"
+}
+(( $+functions[_cc-multitool__subcmd__help__subcmd__restore_commands] )) ||
+_cc-multitool__subcmd__help__subcmd__restore_commands() {
+    local commands; commands=()
+    _describe -t commands 'cc-multitool help restore commands' commands "$@"
+}
+(( $+functions[_cc-multitool__subcmd__help__subcmd__save_commands] )) ||
+_cc-multitool__subcmd__help__subcmd__save_commands() {
+    local commands; commands=()
+    _describe -t commands 'cc-multitool help save commands' commands "$@"
+}
+(( $+functions[_cc-multitool__subcmd__help__subcmd__set_commands] )) ||
+_cc-multitool__subcmd__help__subcmd__set_commands() {
+    local commands; commands=()
+    _describe -t commands 'cc-multitool help set commands' commands "$@"
+}
+(( $+functions[_cc-multitool__subcmd__help__subcmd__show_commands] )) ||
+_cc-multitool__subcmd__help__subcmd__show_commands() {
+    local commands; commands=()
+    _describe -t commands 'cc-multitool help show commands' commands "$@"
+}
+(( $+functions[_cc-multitool__subcmd__help__subcmd__split_commands] )) ||
+_cc-multitool__subcmd__help__subcmd__split_commands() {
+    local commands; commands=()
+    _describe -t commands 'cc-multitool help split commands' commands "$@"
+}
+(( $+functions[_cc-multitool__subcmd__help__subcmd__statusline_commands] )) ||
+_cc-multitool__subcmd__help__subcmd__statusline_commands() {
+    local commands; commands=()
+    _describe -t commands 'cc-multitool help statusline commands' commands "$@"
+}
+(( $+functions[_cc-multitool__subcmd__help__subcmd__uninstall_commands] )) ||
+_cc-multitool__subcmd__help__subcmd__uninstall_commands() {
+    local commands; commands=()
+    _describe -t commands 'cc-multitool help uninstall commands' commands "$@"
+}
+(( $+functions[_cc-multitool__subcmd__help__subcmd__update_commands] )) ||
+_cc-multitool__subcmd__help__subcmd__update_commands() {
+    local commands; commands=()
+    _describe -t commands 'cc-multitool help update commands' commands "$@"
+}
+(( $+functions[_cc-multitool__subcmd__help__subcmd__usage_commands] )) ||
+_cc-multitool__subcmd__help__subcmd__usage_commands() {
+    local commands; commands=()
+    _describe -t commands 'cc-multitool help usage commands' commands "$@"
+}
+(( $+functions[_cc-multitool__subcmd__hook_commands] )) ||
+_cc-multitool__subcmd__hook_commands() {
+    local commands; commands=()
+    _describe -t commands 'cc-multitool hook commands' commands "$@"
+}
+(( $+functions[_cc-multitool__subcmd__install_commands] )) ||
+_cc-multitool__subcmd__install_commands() {
+    local commands; commands=()
+    _describe -t commands 'cc-multitool install commands' commands "$@"
+}
+(( $+functions[_cc-multitool__subcmd__list_commands] )) ||
+_cc-multitool__subcmd__list_commands() {
+    local commands; commands=()
+    _describe -t commands 'cc-multitool list commands' commands "$@"
+}
+(( $+functions[_cc-multitool__subcmd__new_commands] )) ||
+_cc-multitool__subcmd__new_commands() {
+    local commands; commands=()
+    _describe -t commands 'cc-multitool new commands' commands "$@"
+}
+(( $+functions[_cc-multitool__subcmd__prompts_commands] )) ||
+_cc-multitool__subcmd__prompts_commands() {
+    local commands; commands=()
+    _describe -t commands 'cc-multitool prompts commands' commands "$@"
+}
+(( $+functions[_cc-multitool__subcmd__restore_commands] )) ||
+_cc-multitool__subcmd__restore_commands() {
+    local commands; commands=()
+    _describe -t commands 'cc-multitool restore commands' commands "$@"
+}
+(( $+functions[_cc-multitool__subcmd__save_commands] )) ||
+_cc-multitool__subcmd__save_commands() {
+    local commands; commands=()
+    _describe -t commands 'cc-multitool save commands' commands "$@"
+}
+(( $+functions[_cc-multitool__subcmd__set_commands] )) ||
+_cc-multitool__subcmd__set_commands() {
+    local commands; commands=()
+    _describe -t commands 'cc-multitool set commands' commands "$@"
+}
+(( $+functions[_cc-multitool__subcmd__show_commands] )) ||
+_cc-multitool__subcmd__show_commands() {
+    local commands; commands=()
+    _describe -t commands 'cc-multitool show commands' commands "$@"
+}
+(( $+functions[_cc-multitool__subcmd__split_commands] )) ||
+_cc-multitool__subcmd__split_commands() {
+    local commands; commands=()
+    _describe -t commands 'cc-multitool split commands' commands "$@"
+}
+(( $+functions[_cc-multitool__subcmd__statusline_commands] )) ||
+_cc-multitool__subcmd__statusline_commands() {
+    local commands; commands=()
+    _describe -t commands 'cc-multitool statusline commands' commands "$@"
+}
+(( $+functions[_cc-multitool__subcmd__uninstall_commands] )) ||
+_cc-multitool__subcmd__uninstall_commands() {
+    local commands; commands=()
+    _describe -t commands 'cc-multitool uninstall commands' commands "$@"
+}
+(( $+functions[_cc-multitool__subcmd__update_commands] )) ||
+_cc-multitool__subcmd__update_commands() {
+    local commands; commands=()
+    _describe -t commands 'cc-multitool update commands' commands "$@"
+}
+(( $+functions[_cc-multitool__subcmd__usage_commands] )) ||
+_cc-multitool__subcmd__usage_commands() {
+    local commands; commands=()
+    _describe -t commands 'cc-multitool usage commands' commands "$@"
+}
+
+if [ "$funcstack[1]" = "_cc-multitool" ]; then
+    _cc-multitool "$@"
+else
+    compdef _cc-multitool cc-multitool
+fi

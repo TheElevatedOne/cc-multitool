@@ -28,10 +28,11 @@ completions: build
 	$(bin) completions fish > completions/cc-multitool.fish
 
 # Before publishing: looks for words that must stay on this computer. The list is a local file
-# that is not in git, one word or path per line.
+# that is not in git, one word or path per line. The maintainer of an AUR package is public.
 private:
 	@if [ -f .claude/private-words ]; then \
-		! git ls-files -co --exclude-standard -z | xargs -0 grep -nIiFf .claude/private-words --; \
+		! git ls-files -co --exclude-standard -z | xargs -0 grep -nIiFf .claude/private-words -- \
+			| grep -v '/PKGBUILD:1:# Maintainer: '; \
 	else echo "no .claude/private-words, nothing checked"; fi
 
 install:

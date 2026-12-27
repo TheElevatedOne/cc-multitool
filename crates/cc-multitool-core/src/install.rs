@@ -46,6 +46,41 @@ impl Wanted {
     }
 }
 
+/// For the shells, below `~/.local/share`: they come along when the program is copied to `~/.local/bin`.
+const COMPLETIONS: [(&str, &[u8]); 3] = [
+    (
+        "bash-completion/completions/cc-multitool",
+        include_bytes!("../../../completions/cc-multitool.bash"),
+    ),
+    (
+        "zsh/site-functions/_cc-multitool",
+        include_bytes!("../../../completions/_cc-multitool"),
+    ),
+    (
+        "fish/vendor_completions.d/cc-multitool.fish",
+        include_bytes!("../../../completions/cc-multitool.fish"),
+    ),
+];
+
+/// What to do when the shell does not find the programs in `~/.local/bin`.
+pub fn path_hint(paths: &Paths) -> Option<String> {
+    let bin = paths.bin();
+    let listed = env::var_os("PATH").is_some_and(|path| env::split_paths(&path).any(|d| d == bin));
+    (!listed).then(|| {
+        if cfg!(windows) {
+            format!(
+                "{} is not on your PATH yet: add it in the system settings, under \"Edit environment variables for your account\".",
+                bin.display()
+            )
+        } else {
+            format!(
+                "{} is not on your PATH yet: add `export PATH=\"$HOME/.local/bin:$PATH\"` to the profile of your shell.",
+                paths.tilde(&bin)
+            )
+        }
+    })
+}
+
 /// The program as hooks and status line call it.
 #[derive(Clone, Debug)]
 pub struct Program {
@@ -174,6 +209,8 @@ enum Act {
     SettingsTidy,
     Trust(Config),
     Untrust,
+    /// The entries that wait for Claude Code.
+    Wait(BTreeSet<String>),
     Command {
         name: String,
         on: bool,
@@ -362,6 +399,12 @@ pub fn plan(system: &System, wanted: &Wanted, program: &Program) -> Result<Plan>
                 Act::Program(program.clone()),
             );
             lines.push(format!("{}: this program", paths.tilde(&program.path)));
+        }
+        for (file, content) in COMPLETIONS.iter().filter(|_| !cfg!(windows)) {
+            plan.put(system, paths.local.join("share").join(file), content, false);
+        }
+        if let Some(hint) = path_hint(paths) {
+            plan.notes.push(hint);
         }
     }
 
@@ -623,17 +666,36 @@ pub fn update(system: &System, program: &Program) -> Result<Plan> {
 /// The commands /info and /clean.
 fn commands(system: &System, on: &Selection, plan: &mut Plan) {
     let names = catalog::commands();
-    let is_on = |on: &Selection, name: &str| on.contains_key(&format!("command/{name}"));
+    let id = |name: &str| format!("command/{name}");
     let (now, then): (Vec<_>, Vec<_>) = (
-        names.iter().filter(|n| is_on(&system.on, n)).collect(),
-        names.iter().filter(|n| is_on(on, n)).collect(),
+        names
+            .iter()
+            .filter(|n| plugins::is_on(&system.settings, n))
+            .collect(),
+        names.iter().filter(|n| on.contains_key(&id(n))).collect(),
     );
-    if !then.is_empty() {
+    let new: Vec<_> = then.iter().filter(|n| !now.contains(n)).collect();
+    // Claude Code itself enters them. When it is not there yet, they wait for the next update.
+    let absent = !new.is_empty() && plugins::claude(&system.paths).is_none();
+    let mut waiting = system.manifest.waiting.clone();
+    waiting.retain(|w| !w.starts_with("command/") || new.iter().any(|n| id(n) == *w));
+    if absent {
+        waiting.extend(new.iter().map(|n| id(n)));
+        let named: Vec<String> = new.iter().map(|n| format!("/{n}")).collect();
+        plan.notes.push(format!(
+            "Claude Code was not found. When it is installed, run `{NAME} update`: it adds {}.",
+            named.join(" and ")
+        ));
+    }
+    if waiting != system.manifest.waiting {
+        plan.step("Noting what waits for Claude Code", Act::Wait(waiting));
+    }
+    if !then.is_empty() && !(absent && now.is_empty()) {
         for (path, content) in plugins::files(&system.paths) {
             plan.put(system, path, content, false);
         }
     }
-    for name in then.iter().filter(|n| !now.contains(n)) {
+    for name in new.iter().filter(|_| !absent) {
         plan.touched.insert(system.paths.settings_json());
         plan.step(
             format!("Adding /{name} to Claude Code"),
@@ -765,9 +827,17 @@ pub fn uninstall(system: &System, tools: bool, purge: bool) -> Result<Plan> {
 
     let mut removed = 0;
     let mut kept = Vec::new();
+    let share = paths.local.join("share");
+    let completions: Vec<PathBuf> = COMPLETIONS
+        .iter()
+        .map(|(file, _)| share.join(file))
+        .collect();
     for file in system.manifest.files.keys() {
         let path = paths.expand(file);
-        if path.starts_with(plugins::dir(paths)) || path.starts_with(paths.bin()) {
+        if path.starts_with(plugins::dir(paths))
+            || path.starts_with(paths.bin())
+            || completions.contains(&path)
+        {
             continue;
         }
         if plan.take(system, &path) {
@@ -811,6 +881,8 @@ pub fn uninstall(system: &System, tools: bool, purge: bool) -> Result<Plan> {
         if path.starts_with(paths.bin()) {
             plan.take(system, &path);
             lines.push(format!("{file}: this program"));
+        } else if completions.contains(&path) {
+            plan.take(system, &path);
         }
     }
     plan.step("Removing what this program remembers", Act::State(purge));
@@ -846,6 +918,7 @@ pub fn run(paths: &Paths, plan: &Plan, tell: &mut dyn FnMut(&str)) -> Result<Rep
     if plan.is_empty() {
         return Ok(report);
     }
+    let missing = missing_directories(paths);
     fs::create_dir_all(&paths.state)
         .with_context(|| format!("cannot make {}", paths.state.display()))?;
     let lock = File::create(paths.state.join("lock"))?;
@@ -855,10 +928,17 @@ pub fn run(paths: &Paths, plan: &Plan, tell: &mut dyn FnMut(&str)) -> Result<Rep
         report.backup = Some(backup::make(paths, &plan.touched)?);
     }
     let mut manifest = Manifest::load(paths);
+    manifest.directories.extend(missing);
     for step in &plan.steps {
         tell(&step.what);
         match act(paths, &mut manifest, &step.act, tell) {
-            Ok(notes) => report.notes.extend(notes),
+            Ok(notes) => {
+                for note in notes {
+                    if !report.notes.contains(&note) {
+                        report.notes.push(note);
+                    }
+                }
+            }
             Err(error) => report.failed.push(format!("{}: {error:#}", step.what)),
         }
         if !matches!(step.act, Act::State(_)) {
@@ -866,6 +946,24 @@ pub fn run(paths: &Paths, plan: &Plan, tell: &mut dyn FnMut(&str)) -> Result<Rep
         }
     }
     Ok(report)
+}
+
+/// The directories this program puts things into, and those above them, that are not there yet.
+fn missing_directories(paths: &Paths) -> BTreeSet<String> {
+    let used = [
+        &paths.claude,
+        &paths.config,
+        &paths.state,
+        &paths.data,
+        &paths.cache,
+        &paths.bin(),
+        &paths.local.join("share"),
+    ];
+    used.iter()
+        .flat_map(|dir| dir.ancestors())
+        .filter(|dir| dir.starts_with(&paths.home) && !dir.exists())
+        .map(|dir| paths.tilde(dir))
+        .collect()
 }
 
 fn act(
@@ -933,6 +1031,7 @@ fn act(
             hooks::trust_projects(&Here { paths, config })?;
         }
         Act::Untrust => hooks::untrust_projects(paths)?,
+        Act::Wait(ids) => manifest.waiting = ids.clone(),
         Act::Command { name, on, last } => {
             // Claude Code makes a settings.json when there is none.
             if !paths.settings_json().exists() {
@@ -940,6 +1039,7 @@ fn act(
             }
             if *on {
                 plugins::add(paths, name)?;
+                manifest.waiting.remove(&format!("command/{name}"));
             } else {
                 plugins::remove(paths, name, *last)?;
             }
@@ -952,7 +1052,6 @@ fn act(
         }
         Act::State(purge) => {
             for name in [
-                "manifest.json",
                 "cleaned",
                 "mcp-servers.json",
                 "errors.log",
@@ -964,13 +1063,28 @@ fn act(
             let _ = fs::remove_dir_all(paths.sessions());
             let _ = fs::remove_dir_all(paths.cache.join(NAME));
             let _ = fs::remove_file(paths.state.join("lock"));
-            // These go only when they are empty.
-            let _ = fs::remove_dir(&paths.data);
             if *purge {
                 let _ = fs::remove_dir_all(paths.state.join("backups"));
-                files::remove(&paths.config_toml(), &paths.home)?;
+                let above = paths.config.parent().unwrap_or(&paths.home);
+                files::remove(&paths.config_toml(), above)?;
             }
+            // What is needed to remove the rest another time.
+            let mut rest = Manifest {
+                tools: std::mem::take(&mut manifest.tools),
+                directories: std::mem::take(&mut manifest.directories),
+                ..Manifest::default()
+            };
+            if *purge && rest.tools.is_empty() {
+                let _ = fs::remove_file(paths.state.join("manifest.json"));
+            } else {
+                rest.save(paths)?;
+            }
+            // These go only when they are empty, the deepest first.
+            let _ = fs::remove_dir(&paths.data);
             let _ = fs::remove_dir(&paths.state);
+            for dir in rest.directories.iter().rev() {
+                let _ = fs::remove_dir(paths.expand(dir));
+            }
         }
     }
     Ok(Vec::new())

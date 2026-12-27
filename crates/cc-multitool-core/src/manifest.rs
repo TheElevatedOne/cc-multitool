@@ -4,7 +4,10 @@ use crate::{files, paths::Paths};
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::{collections::BTreeMap, path::PathBuf};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    path::PathBuf,
+};
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(default)]
@@ -19,6 +22,10 @@ pub struct Manifest {
     /// What the settings were before, by their id.
     pub settings: BTreeMap<String, Before>,
     pub tools: BTreeMap<String, Tool>,
+    /// What was chosen and waits for Claude Code to be installed, by its id.
+    pub waiting: BTreeSet<String>,
+    /// The directories that were not there before the first installation, `~/...`.
+    pub directories: BTreeSet<String>,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]

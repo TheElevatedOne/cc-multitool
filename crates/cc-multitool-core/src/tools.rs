@@ -168,6 +168,10 @@ fn blocked(id: &str) -> Option<&'static str> {
         _ if cfg!(target_os = "linux") && !x86 => {
             Some("There is no download for this processor: build it from source.")
         }
+        // Alpine, NixOS and the like.
+        HW if !Path::new("/lib64/ld-linux-x86-64.so.2").exists() => {
+            Some("It needs glibc, which this system does not have.")
+        }
         _ => None,
     }
 }
@@ -271,7 +275,8 @@ fn unpack(tarball: &[u8]) -> Result<Vec<Unpacked>> {
     Ok(out)
 }
 
-/// Whether a program starts here: one that was built for a newer system does not.
+/// Whether a program starts here: one that was built for a newer system does not, or it starts with a
+/// complaint about the C library before everything it says.
 fn starts(content: &[u8], name: &str, dir: &Path) -> bool {
     let file = dir.join(name);
     let done = fs::create_dir_all(dir).is_ok()
@@ -280,10 +285,8 @@ fn starts(content: &[u8], name: &str, dir: &Path) -> bool {
         && Command::new(&file)
             .arg("--version")
             .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .status()
-            .is_ok_and(|s| s.success());
+            .output()
+            .is_ok_and(|o| o.status.success() && o.stderr.is_empty());
     let _ = fs::remove_file(&file);
     let _ = fs::remove_dir(dir);
     done
@@ -317,6 +320,16 @@ fn fetch(program: &Program, tag: &str, paths: &Paths) -> Result<Vec<Unpacked>> {
     let at = binary(&all)?;
     if starts(&all[at].content, name, &trial) {
         return Ok(all);
+    }
+    // The first release of cc-hw has a second archive for systems that are older than its own.
+    let older = format!("{name}-{tag}-{system}-{arch}-glibc2.28.tar.gz");
+    if program.id == HW
+        && let Ok(archive) = asset(program.repo, tag, &older)
+    {
+        let all = unpack(&archive)?;
+        if starts(&all[binary(&all)?].content, name, &trial) {
+            return Ok(all);
+        }
     }
     // The program for WSL has everything in it and starts on every Linux.
     if program.id == MANAGER && cfg!(target_os = "linux") {
@@ -353,6 +366,9 @@ pub fn install(
     let mut notes = Vec::new();
     let there = manifest.tools.get(id);
     if there.is_some_and(|t| t.version == tag) && paths.bin().join(program.name).is_file() {
+        if manifest.waiting.contains(id) {
+            notes.extend(enter(paths, manifest, tell)?);
+        }
         return Ok(notes);
     }
     tell(&format!("Downloading {} {tag}", program.title));
@@ -379,24 +395,36 @@ pub fn install(
         notes.extend(tmux(tell));
     }
     if id == HW {
-        if plugins::claude(paths).is_none() {
-            notes.push("cc-hw needs Claude Code: install it, then run `cc-hw install`.".into());
-        } else {
-            tell("Entering cc-hw into Claude Code");
-            run(paths, "cc-hw", &["install", "--yes"])?;
-        }
+        notes.extend(enter(paths, manifest, tell)?);
     }
     if which(program.name).is_none() {
-        notes.push(format!(
-            "{} is not on your PATH yet: add `export PATH=\"$HOME/.local/bin:$PATH\"` to the profile of your shell.",
-            paths.tilde(&paths.bin())
-        ));
+        notes.extend(crate::install::path_hint(paths));
     }
     Ok(notes)
 }
 
+/// Enters the plugin of cc-hw into Claude Code, now or when that is installed.
+fn enter(
+    paths: &Paths,
+    manifest: &mut Manifest,
+    tell: &mut dyn FnMut(&str),
+) -> Result<Option<String>> {
+    if plugins::claude(paths).is_none() {
+        manifest.waiting.insert(HW.into());
+        return Ok(Some(
+            "cc-hw works when Claude Code is there: install it, then run `cc-multitool update`."
+                .into(),
+        ));
+    }
+    tell("Entering cc-hw into Claude Code");
+    run(paths, "cc-hw", &["install", "--yes"])?;
+    manifest.waiting.remove(HW);
+    Ok(None)
+}
+
 /// Removes a program that was installed here.
 pub fn remove(paths: &Paths, manifest: &mut Manifest, id: &str) -> Result<()> {
+    manifest.waiting.remove(id);
     let Some(tool) = manifest.tools.get(id).cloned() else {
         // The service may have been set up by hand.
         if id == SERVICE {
@@ -582,6 +610,7 @@ mod tests {
         let trial = dir.0.join("trial");
         assert!(starts(b"#!/bin/sh\nexit 0\n", "x", &trial));
         assert!(!starts(b"#!/bin/sh\nexit 1\n", "x", &trial));
+        assert!(!starts(b"#!/bin/sh\necho GLIBC >&2\n", "x", &trial));
         assert!(!starts(b"\x7fELF nonsense", "x", &trial));
         assert!(!trial.exists());
     }

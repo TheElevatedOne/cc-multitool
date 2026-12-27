@@ -1,0 +1,266 @@
+# Checks cc-multitool on Arch Linux and builds it for Linux (static, x86_64 and arm64), macOS (Apple Silicon and Intel)
+# and Windows. Everywhere the unit tests run, and tests/roundtrip.sh installs, changes and removes everything in home
+# directories of its own. Then the install scripts fetch the finished archives from a server on the same computer.
+# Pushing a tag such as 0.1.0 also publishes a GitHub release with all of these; the Linux tarballs are what the
+# cc-multitool-bin AUR package downloads. The release notes are the tag's section in CHANGELOG.md.
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["[0-9]*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Check (Arch Linux)
+    runs-on: ubuntu-24.04
+    container: archlinux:base-devel
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - name: Install dependencies
+        run: pacman -Syu --noconfirm --needed git python rust
+
+      - uses: actions/checkout@v4
+
+      - name: Version
+        id: version
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n1)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [ "${GITHUB_REF_TYPE}" = "tag" ] && [ "${GITHUB_REF_NAME}" != "$version" ]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} does not match the version $version in Cargo.toml"
+            exit 1
+          fi
+          if ! grep -qx "## $version" CHANGELOG.md; then
+            echo "::error::CHANGELOG.md has no \"## $version\" section"
+            exit 1
+          fi
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: cargo-arch-${{ hashFiles('Cargo.lock') }}
+
+      - name: Build
+        run: make build
+
+      - name: Lint
+        run: |
+          # Arch has the newest toolchain: a new format rule is a warning, not a failure.
+          cargo fmt --all --check || echo "::warning::cargo fmt would change files"
+          cargo clippy --workspace --all-targets --release --locked
+
+      - name: Test
+        run: make test
+
+      - name: Completions are up to date
+        run: |
+          make completions
+          git config --global --add safe.directory "$PWD"
+          git diff --exit-code completions
+
+      - name: Round trip
+        run: tests/roundtrip.sh
+
+  linux:
+    name: Build (Linux ${{ matrix.arch }})
+    needs: check
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: ubuntu-24.04, arch: x86_64, target: x86_64-unknown-linux-musl }
+          - { runner: ubuntu-24.04-arm, arch: arm64, target: aarch64-unknown-linux-musl }
+    steps:
+      - uses: actions/checkout@v4
+
+      # Built statically it runs in every distribution, whatever its C library.
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends musl-tools
+          rustup toolchain install stable --profile minimal --target ${{ matrix.target }} --no-self-update
+          rustup default stable
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: cargo-musl-${{ matrix.arch }}-${{ hashFiles('Cargo.lock') }}
+
+      - name: Build
+        run: |
+          cargo build --release --locked --target ${{ matrix.target }}
+          file target/${{ matrix.target }}/release/cc-multitool | tee /dev/stderr | grep -q "static"
+
+      - name: Round trip
+        run: tests/roundtrip.sh target/${{ matrix.target }}/release/cc-multitool
+
+      - name: Package
+        run: |
+          packaging/make-release-tarball.sh "${{ needs.check.outputs.version }}" ${{ matrix.arch }} \
+            target/${{ matrix.target }}/release/cc-multitool
+          tar -tzf dist/*.tar.gz
+
+      - name: The install script
+        run: tests/install.sh "${{ needs.check.outputs.version }}" dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cc-multitool-linux-${{ matrix.arch }}
+          path: dist/*
+          if-no-files-found: error
+
+  macos:
+    name: Build (macOS ${{ matrix.arch }})
+    needs: check
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: macos-15, arch: arm64 }
+          - { runner: macos-15-intel, arch: x86_64 }
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal --no-self-update
+          rustup default stable
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: cargo-macos-${{ matrix.arch }}-${{ hashFiles('Cargo.lock') }}
+
+      - name: Build
+        run: make build
+
+      - name: Test
+        run: |
+          make test
+          file target/release/cc-multitool
+
+      - name: Round trip
+        run: tests/roundtrip.sh
+
+      - name: Package
+        run: |
+          packaging/make-release-tarball.sh "${{ needs.check.outputs.version }}" ${{ matrix.arch }}
+          tar -tzf dist/*.tar.gz
+
+      - name: The install script
+        run: tests/install.sh "${{ needs.check.outputs.version }}" dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cc-multitool-macos-${{ matrix.arch }}
+          path: dist/*
+          if-no-files-found: error
+
+  windows:
+    name: Build (Windows x86_64)
+    needs: check
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      # The program has no libraries of its own to bring along.
+      RUSTFLAGS: -C target-feature=+crt-static
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal --component clippy --no-self-update
+          rustup default stable
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: cargo-windows-${{ hashFiles('Cargo.lock') }}
+
+      - name: Build
+        run: cargo build --release --locked
+
+      - name: Lint
+        run: cargo clippy --workspace --all-targets --release --locked
+
+      - name: Test
+        run: cargo test --workspace --locked
+
+      - name: Round trip
+        shell: bash
+        run: tests/roundtrip.sh target/release/cc-multitool.exe
+
+      - name: Package
+        shell: powershell
+        run: packaging\make-release-zip.ps1 "${{ needs.check.outputs.version }}"
+
+      - name: The install script
+        shell: bash
+        run: tests/install.sh "${{ needs.check.outputs.version }}" dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cc-multitool-windows-x86_64
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    name: Publish release
+    needs: [check, linux, macos, windows]
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: cc-multitool-*
+          path: dist
+          merge-multiple: true
+
+      - name: Release notes
+        run: |
+          # The lines between "## <tag>" and the next "## " heading.
+          awk -v v="$GITHUB_REF_NAME" '
+            /^## / { if (found) exit; if ($0 == "## " v) { found = 1; next } }
+            found { print }
+          ' CHANGELOG.md > release-notes.md
+          if [ ! -s release-notes.md ]; then
+            echo "::error::CHANGELOG.md has no \"## $GITHUB_REF_NAME\" section"
+            exit 1
+          fi
+          cat release-notes.md
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" dist/* --title "cc-multitool $GITHUB_REF_NAME" --notes-file release-notes.md
+          fi

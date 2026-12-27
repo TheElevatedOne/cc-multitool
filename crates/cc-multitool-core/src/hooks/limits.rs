@@ -11,7 +11,7 @@ use std::{env, fs::File, thread, time::Duration};
 /// Seconds after the reset before a session goes on, so that the new window is really open.
 const GRACE: i64 = 120;
 
-const NOTES: &str = "Write down where the work stands in PROGRESS.md in your scratchpad directory: what was asked, what is done, the exact next steps.";
+const NOTES: &str = "Write down where the work stands in PROGRESS.md in your scratchpad directory, with the Write tool: what was asked, what is done, the exact next steps.";
 
 /// Sessions without limits: `OVERRIDE=1 claude`, and the projects listed in the configuration.
 fn exempt(here: &Here, call: &Call) -> bool {
