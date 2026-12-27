@@ -1,0 +1,6 @@
+[[setting]]
+id = "concise"
+title = "Concise output style"
+summary = "x"
+key = "outputStyle"
+value = "Concise"

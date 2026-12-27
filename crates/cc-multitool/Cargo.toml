@@ -1,0 +1,19 @@
+[package]
+name = "cc-multitool"
+description = "Installer for a way to use Claude Code: preferences, hooks, skills and tools, picked in a terminal menu"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+cc-multitool-core.workspace = true
+anyhow.workspace = true
+chrono.workspace = true
+clap.workspace = true
+clap_complete.workspace = true
+ratatui.workspace = true
+serde_json.workspace = true
+unicode-width.workspace = true

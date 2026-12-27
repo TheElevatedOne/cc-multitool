@@ -1,0 +1,35 @@
+[workspace]
+resolver = "3"
+members = ["crates/cc-multitool-core", "crates/cc-multitool"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.89"
+license = "GPL-3.0-or-later"
+repository = "https://github.com/TheElevatedOne/cc-multitool"
+publish = false
+
+[workspace.dependencies]
+cc-multitool-core = { path = "crates/cc-multitool-core" }
+anyhow = "1"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+clap = { version = "4", features = ["derive"] }
+clap_complete = "4"
+flate2 = "1"
+include_dir = "0.7"
+ratatui = "0.30"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+sha2 = "0.11"
+tar = { version = "0.4", default-features = false }
+toml = "1"
+toml_edit = "0.25"
+unicode-width = "0.2"
+ureq = "3"
+zip = { version = "9", default-features = false, features = ["deflate"] }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true

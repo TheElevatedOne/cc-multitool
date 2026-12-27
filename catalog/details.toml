@@ -1,0 +1,5 @@
+[[field]]
+key = "projects_dir"
+title = "Your projects"
+help = "x"
+example = "~/projects"

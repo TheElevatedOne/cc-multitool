@@ -1,0 +1,5 @@
+/target/
+/dist/
+/aur/*/*
+!/aur/*/PKGBUILD
+!/aur/*/.SRCINFO

@@ -1,0 +1,4 @@
+title = "Minimal"
+summary = "x"
+order = 1
+on = ["output/short-replies"]
