@@ -9,7 +9,6 @@ use crate::{
     tools,
 };
 use anyhow::Result;
-use std::path::Path;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Level {
@@ -83,7 +82,7 @@ pub fn check(system: &System) -> Result<Vec<Finding>> {
         ));
     }
     for program in settings::programs(&system.settings) {
-        if !Path::new(&program).is_file() {
+        if !paths.expand(&program).is_file() {
             out.push(finding(
                 Bad,
                 format!("The hooks call {program}, which is not there. `cc-multitool update` puts it right"),

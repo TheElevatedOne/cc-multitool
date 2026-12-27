@@ -247,13 +247,27 @@ pub fn set_hooks(settings: &mut Value, program: &str, on: &BTreeSet<String>) {
     }
 }
 
-/// The status line entry that calls `program`.
-pub fn status_line(program: &str) -> Value {
-    let program = if program.contains(' ') {
-        format!("\"{program}\"")
+/// How a shell is told to start a program. On Windows that is Git Bash, which loses backslashes, or
+/// PowerShell, which takes a path in quotes for a text: `~/...` is right for both.
+fn for_shell(program: &str, home: &str, windows: bool) -> String {
+    let mut path = program.to_string();
+    if windows {
+        path = path.replace('\\', "/");
+        let home = home.replace('\\', "/");
+        if let Some(rest) = path.strip_prefix(&format!("{}/", home.trim_end_matches('/'))) {
+            path = format!("~/{rest}");
+        }
+    }
+    if path.contains(' ') {
+        format!("\"{path}\"")
     } else {
-        program.to_string()
-    };
+        path
+    }
+}
+
+/// The status line entry that calls `program`.
+pub fn status_line(program: &str, home: &Path) -> Value {
+    let program = for_shell(program, &home.to_string_lossy(), cfg!(windows));
     json!({"type": "command", "command": format!("{program} statusline")})
 }
 
@@ -428,13 +442,35 @@ mod tests {
     }
 
     #[test]
+    fn every_shell_finds_the_program() {
+        for (program, home, windows, shown) in [
+            ("/usr/bin/x", "/home/me", false, "/usr/bin/x"),
+            (
+                "/home/my name/x",
+                "/home/my name",
+                false,
+                "\"/home/my name/x\"",
+            ),
+            (
+                r"C:\Users\My Name\.local\bin\x.exe",
+                r"C:\Users\My Name",
+                true,
+                "~/.local/bin/x.exe",
+            ),
+            (r"D:\tools\x.exe", r"C:\Users\me", true, "D:/tools/x.exe"),
+        ] {
+            assert_eq!(for_shell(program, home, windows), shown);
+        }
+    }
+
+    #[test]
     fn the_status_line_is_told_from_the_users() {
         assert!(!status_line_on(&json!({})));
         assert!(!status_line_on(
             &json!({"statusLine": {"type": "command", "command": "~/.claude/statusline.sh"}})
         ));
         for program in [PROGRAM, "/home/my name/cc-multitool"] {
-            let settings = json!({"statusLine": status_line(program)});
+            let settings = json!({"statusLine": status_line(program, Path::new("/home/me"))});
             assert!(status_line_on(&settings), "{program}");
             assert_eq!(programs(&settings), ids(&[program]));
         }

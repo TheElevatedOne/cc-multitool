@@ -121,12 +121,14 @@ impl Program {
 #[derive(Clone, Debug, Default)]
 struct SettingsWanted {
     program: String,
+    /// The entry of the status line.
+    line: Value,
     hooks: BTreeSet<String>,
     settings: BTreeSet<String>,
 }
 
 impl SettingsWanted {
-    fn new(on: &Selection, program: &Program) -> SettingsWanted {
+    fn new(paths: &Paths, on: &Selection, program: &Program) -> SettingsWanted {
         let of = |kind: &str| -> BTreeSet<String> {
             on.keys()
                 .filter_map(|id| id.strip_prefix(kind))
@@ -134,6 +136,7 @@ impl SettingsWanted {
                 .collect()
         };
         SettingsWanted {
+            line: settings::status_line(&program.command(), &paths.home),
             program: program.command(),
             hooks: of("hook/"),
             settings: of("setting/"),
@@ -143,7 +146,7 @@ impl SettingsWanted {
     /// Changes the settings, and notes in `before` what was there.
     fn apply(&self, value: &mut Value, before: &mut BTreeMap<String, Before>) {
         settings::set_hooks(value, &self.program, &self.hooks);
-        let line = settings::status_line(&self.program);
+        let line = self.line.clone();
         if self.hooks.contains(STATUS_LINE) {
             if !settings::status_line_on(value) {
                 let old = value.get("statusLine").cloned();
@@ -566,7 +569,7 @@ pub fn plan(system: &System, wanted: &Wanted, program: &Program) -> Result<Plan>
     }
 
     // Hooks, status line and settings.
-    let settings_wanted = SettingsWanted::new(&on, program);
+    let settings_wanted = SettingsWanted::new(paths, &on, program);
     let mut value = system.settings.clone();
     let mut before = system.manifest.settings.clone();
     settings_wanted.apply(&mut value, &mut before);
@@ -803,7 +806,7 @@ pub fn uninstall(system: &System, tools: bool, purge: bool) -> Result<Plan> {
         .collect();
     let wanted = SettingsWanted {
         settings: theirs,
-        ..SettingsWanted::new(&Selection::new(), &program)
+        ..SettingsWanted::new(paths, &Selection::new(), &program)
     };
     wanted.apply(&mut value, &mut system.manifest.settings.clone());
     if value != system.settings {
