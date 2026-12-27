@@ -251,6 +251,20 @@ fn installing_shows_the_changes_and_then_makes_them() {
             .join(".claude/claude.d/output/short-replies.md")
             .exists()
     );
+    assert!(drawn(&mut app, 100, 30).contains("nothing new"));
+    // Another version brings another text: the menu says so.
+    let file = home.0.join(".claude/claude.d/languages/rust.md");
+    std::fs::remove_file(file).unwrap();
+    let mut later = home.app();
+    assert!(later.update && !later.changed());
+    assert!(drawn(&mut later, 100, 30).contains("update"));
+    press(&mut app, "i\n");
+    while matches!(app.view(), View::Work(work) if work.result.is_none()) {
+        app.listen();
+        thread::sleep(Duration::from_millis(5));
+    }
+    press(&mut app, "\n");
+    assert!(!app.update);
     // Nothing is left to do, and leaving asks nothing.
     press(&mut app, "i");
     assert!(app.status.as_ref().unwrap().0.contains("already"));

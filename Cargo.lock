@@ -239,6 +239,7 @@ dependencies = [
  "chrono",
  "clap",
  "clap_complete",
+ "libc",
  "ratatui",
  "serde_json",
  "unicode-width",

@@ -205,6 +205,11 @@ enum Target {
 }
 
 fn main() -> ExitCode {
+    // `cc-multitool list | head` ends quietly, like every other program.
+    #[cfg(unix)]
+    unsafe {
+        libc::signal(libc::SIGPIPE, libc::SIG_DFL);
+    }
     // Claude Code runs these many times an hour: they start without the parser, and an error
     // must not get into its way.
     let args: Vec<String> = std::env::args().skip(1).collect();

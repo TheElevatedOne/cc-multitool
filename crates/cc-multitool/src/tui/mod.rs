@@ -144,6 +144,8 @@ pub struct App {
     later: Vec<(String, Option<Load>)>,
     pub items: Vec<Item>,
     pub pages: Vec<Page>,
+    /// What is installed is not what this version brings.
+    pub update: bool,
     /// Details that were found on the computer.
     pub found: BTreeSet<String>,
     pub sections: usize,
@@ -174,6 +176,7 @@ impl App {
             later: Vec::new(),
             items: Vec::new(),
             pages: Vec::new(),
+            update: false,
             found: BTreeSet::new(),
             sections: 0,
             views: vec![View::Main(Spot::default())],
@@ -197,7 +200,18 @@ impl App {
             }
         }
         app.refresh();
+        app.compare();
+        if app.update {
+            app.say("This version brings something new: i shows what.", false);
+        }
         Ok(app)
+    }
+
+    /// Looks whether what is installed is that of this version.
+    fn compare(&mut self) {
+        let now = Wanted::now(&self.system);
+        self.update = !self.system.manifest.files.is_empty()
+            && install::plan(&self.system, &now, &self.program).is_ok_and(|p| !p.is_empty());
     }
 
     /// The entries and pages for the details as they are now.
@@ -578,6 +592,7 @@ impl App {
                 }
                 self.system = system;
                 self.refresh();
+                self.compare();
             }
             Err(error) => self.say(format!("{error:#}"), true),
         }

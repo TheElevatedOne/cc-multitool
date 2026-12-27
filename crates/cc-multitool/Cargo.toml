@@ -17,3 +17,6 @@ clap_complete.workspace = true
 ratatui.workspace = true
 serde_json.workspace = true
 unicode-width.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"

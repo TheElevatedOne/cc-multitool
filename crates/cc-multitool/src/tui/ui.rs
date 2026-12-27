@@ -350,6 +350,8 @@ fn rows(app: &App) -> Vec<Row> {
                     right: Span::styled(
                         if app.changed() {
                             "ready"
+                        } else if app.update {
+                            "update"
                         } else {
                             "nothing new"
                         },

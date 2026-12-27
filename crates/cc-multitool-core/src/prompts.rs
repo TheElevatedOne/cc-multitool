@@ -206,14 +206,32 @@ she should so some still such than thanks that the their them then there these t
 too up us use used using very want was way we well were what when where which while who why will with work would yes you \
 your ";
 
+/// What of a prompt is a wish: not what was pasted, nor addresses, paths and attached files.
+fn wish(text: &str) -> String {
+    let (mut out, mut rest) = (String::new(), text);
+    while let Some((before, pasted)) = rest.split_once("<pasted_content") {
+        out.push_str(before);
+        rest = pasted
+            .split_once("</pasted_content")
+            .and_then(|(_, after)| after.split_once('>'))
+            .map_or("", |(_, after)| after);
+    }
+    out.push_str(rest);
+    out.split_whitespace()
+        .filter(|w| !w.contains("://") && !w.starts_with('@') && w.matches(['/', '\\']).count() < 2)
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
 /// The words of a prompt, without those that say nothing and without most endings.
 fn words(text: &str) -> Vec<String> {
-    let start: String = text.chars().take(600).collect();
+    let start: String = wish(text).chars().take(600).collect();
     start
         .to_lowercase()
         .replace(['\'', '’'], "")
         .split(|c: char| !c.is_alphanumeric())
-        .filter(|w| w.chars().count() > 1 && !EMPTY.contains(&format!(" {w} ")))
+        .filter(|w| w.chars().count() > 1 && !w.chars().all(|c| c.is_ascii_digit()))
+        .filter(|w| !EMPTY.contains(&format!(" {w} ")))
         .map(|w| {
             let plural = w.len() > 4 && w.ends_with('s') && !w.ends_with("ss");
             w[..w.len() - usize::from(plural)].to_string()
@@ -352,6 +370,16 @@ mod tests {
         }
         let key = "key -----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNz\nabc\n-----END OPENSSH PRIVATE KEY----- end";
         assert!(!masked(key).contains("b3Blb"));
+    }
+
+    #[test]
+    fn addresses_paths_and_pasted_text_are_no_wishes() {
+        assert_eq!(
+            words(
+                "@\"/home/me/a.png\" Fix the icons 2026 <pasted_content id=\"1\">error in line</pasted_content id=\"1\"> see https://github.com/a/b and src/tui/ui.rs or qt/gtk <pasted_content>open"
+            ),
+            ["fix", "icon", "qt", "gtk"]
+        );
     }
 
     #[test]
