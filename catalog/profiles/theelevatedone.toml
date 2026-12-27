@@ -75,6 +75,7 @@ on = [
   "hook/mcp-from-file",
   "hook/trust-projects",
   "hook/statusline",
+  "command/opus-after-fable",
   "setting/protected-keys",
   "setting/compact-later",
   "setting/remote-control",

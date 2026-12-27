@@ -183,6 +183,18 @@ impl SettingsWanted {
     }
 }
 
+/// What becomes of a plugin in Claude Code.
+#[derive(Clone, Copy, Debug)]
+enum To {
+    On,
+    /// The new version of one that is on.
+    New,
+    /// The last one takes the marketplace with it.
+    Off {
+        last: bool,
+    },
+}
+
 #[derive(Clone, Debug)]
 enum Act {
     Program(Program),
@@ -214,10 +226,9 @@ enum Act {
     Untrust,
     /// The entries that wait for Claude Code.
     Wait(BTreeSet<String>),
-    Command {
+    Plugin {
         name: String,
-        on: bool,
-        last: bool,
+        to: To,
     },
     Tool {
         id: String,
@@ -666,60 +677,71 @@ pub fn update(system: &System, program: &Program) -> Result<Plan> {
     Ok(plan)
 }
 
-/// The commands /info and /clean.
+/// The plugins: commands such as /info, and what works without being called.
 fn commands(system: &System, on: &Selection, plan: &mut Plan) {
     let names = catalog::commands();
     let id = |name: &str| format!("command/{name}");
-    let (now, then): (Vec<_>, Vec<_>) = (
-        names
-            .iter()
-            .filter(|n| plugins::is_on(&system.settings, n))
-            .collect(),
-        names.iter().filter(|n| on.contains_key(&id(n))).collect(),
-    );
-    let new: Vec<_> = then.iter().filter(|n| !now.contains(n)).collect();
-    // Claude Code itself enters them. When it is not there yet, they wait for the next update.
+    let names = || names.iter().map(String::as_str);
+    let now: Vec<&str> = names()
+        .filter(|n| plugins::is_on(&system.settings, n))
+        .collect();
+    let then: Vec<&str> = names().filter(|n| on.contains_key(&id(n))).collect();
+    let new: Vec<&str> = then.iter().copied().filter(|n| !now.contains(n)).collect();
+    // Claude Code itself enters them. When it is not there yet or too old, they wait for the next update.
     let absent = !new.is_empty() && plugins::claude(&system.paths).is_none();
-    let mut waiting = system.manifest.waiting.clone();
-    waiting.retain(|w| !w.starts_with("command/") || new.iter().any(|n| id(n) == *w));
+    let have = match new.is_empty() {
+        true => None,
+        false => plugins::version(&system.paths),
+    };
+    let needs = |name: &str| plugins::about(name).needs;
+    let (later, new): (Vec<&str>, Vec<&str>) = new
+        .into_iter()
+        .partition(|n| absent || have.is_some_and(|have| have < needs(n)));
+    let titles: Vec<String> = later.iter().map(|n| plugins::about(n).title).collect();
+    let titles = titles.join(" and ");
     if absent {
-        waiting.extend(new.iter().map(|n| id(n)));
-        let named: Vec<String> = new.iter().map(|n| format!("/{n}")).collect();
         plan.notes.push(format!(
-            "Claude Code was not found. When it is installed, run `{NAME} update`: it adds {}.",
-            named.join(" and ")
+            "Claude Code was not found. When it is installed, run `{NAME} update`: it adds {titles}."
+        ));
+    } else if let Some((a, b, c)) = later.iter().map(|n| needs(n)).max() {
+        plan.notes.push(format!(
+            "Claude Code is too old for {titles}: {a}.{b}.{c} is needed. Run `claude update`, then `{NAME} update`."
         ));
     }
+    let mut waiting = system.manifest.waiting.clone();
+    waiting.retain(|w| !w.starts_with("command/"));
+    waiting.extend(later.iter().map(|n| id(n)));
     if waiting != system.manifest.waiting {
         plan.step("Noting what waits for Claude Code", Act::Wait(waiting));
     }
-    if !then.is_empty() && !(absent && now.is_empty()) {
+    if !then.is_empty() && !(now.is_empty() && new.is_empty()) {
         for (path, content) in plugins::files(&system.paths) {
             plan.put(system, path, content, false);
         }
     }
-    for name in new.iter().filter(|_| !absent) {
+    let step = |plan: &mut Plan, what: String, name: &str, to: To| {
+        let name = name.to_string();
+        plan.step(what, Act::Plugin { name, to });
+    };
+    for name in &new {
         plan.touched.insert(system.paths.settings_json());
-        plan.step(
-            format!("Adding /{name} to Claude Code"),
-            Act::Command {
-                name: name.to_string(),
-                on: true,
-                last: false,
-            },
-        );
+        let what = format!("Adding the plugin {name} to Claude Code");
+        step(plan, what, name, To::On);
+    }
+    // Claude Code works with a copy of its own.
+    for name in now.iter().filter(|n| then.contains(n)) {
+        let copied = plugins::copied(&system.paths, name);
+        if copied.is_some_and(|version| version != plugins::about(name).version) {
+            let what = format!("Updating the plugin {name} in Claude Code");
+            step(plan, what, name, To::New);
+        }
     }
     let off: Vec<_> = now.iter().filter(|n| !then.contains(n)).collect();
     for (n, name) in off.iter().enumerate() {
         plan.touched.insert(system.paths.settings_json());
-        plan.step(
-            format!("Taking /{name} out of Claude Code"),
-            Act::Command {
-                name: name.to_string(),
-                on: false,
-                last: then.is_empty() && n + 1 == off.len(),
-            },
-        );
+        let last = then.is_empty() && n + 1 == off.len();
+        let what = format!("Taking the plugin {name} out of Claude Code");
+        step(plan, what, name, To::Off { last });
     }
     if then.is_empty() {
         for (path, _) in plugins::files(&system.paths) {
@@ -1037,16 +1059,18 @@ fn act(
         }
         Act::Untrust => hooks::untrust_projects(paths)?,
         Act::Wait(ids) => manifest.waiting = ids.clone(),
-        Act::Command { name, on, last } => {
+        Act::Plugin { name, to } => {
             // Claude Code makes a settings.json when there is none.
             if !paths.settings_json().exists() {
                 manifest.settings_created = true;
             }
-            if *on {
-                plugins::add(paths, name)?;
-                manifest.waiting.remove(&format!("command/{name}"));
-            } else {
-                plugins::remove(paths, name, *last)?;
+            match to {
+                To::On => {
+                    plugins::add(paths, name)?;
+                    manifest.waiting.remove(&format!("command/{name}"));
+                }
+                To::New => plugins::renew(paths, name)?,
+                To::Off { last } => plugins::remove(paths, name, *last)?,
             }
         }
         Act::Tool { id, on } => {

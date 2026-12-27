@@ -129,6 +129,12 @@ pub enum Dialog {
     },
     /// Leave without installing what was chosen?
     Leave,
+    /// Something that asks before it goes on.
+    Sure {
+        id: String,
+        title: String,
+        question: String,
+    },
     Help,
 }
 
@@ -388,10 +394,11 @@ impl App {
         let chosen = self.system.with_profile(profile);
         self.system.config = old;
         let (on, config, left_out) = chosen?;
+        let asks = |id: &str| self.items.iter().any(|i| i.id == id && i.ask.is_some());
         self.later = profile
             .selection()?
             .into_iter()
-            .filter(|(id, _)| !on.contains_key(id))
+            .filter(|(id, _)| !on.contains_key(id) && !asks(id))
             .collect();
         self.on = on;
         self.config = config;
@@ -401,7 +408,7 @@ impl App {
             match left_out.len() {
                 0 => format!("{} is chosen.", profile.title),
                 n => format!(
-                    "{} is chosen. {n} of it cannot be had here or need a detail.",
+                    "{} is chosen. {n} of it stay off: not for this computer, or they need a detail or your yes.",
                     profile.title
                 ),
             },
@@ -421,7 +428,19 @@ impl App {
         if let Some(why) = &item.blocked {
             return self.say(why.clone(), true);
         }
-        let off = system::turn_on(&mut self.on, &self.items, &item.id, None);
+        if let Some(question) = item.ask.filter(|_| !self.system.on.contains_key(&item.id)) {
+            self.dialog = Some(Dialog::Sure {
+                id: item.id,
+                title: item.title,
+                question,
+            });
+            return;
+        }
+        self.switch_on(&item.id);
+    }
+
+    fn switch_on(&mut self, id: &str) {
+        let off = system::turn_on(&mut self.on, &self.items, id, None);
         if !off.is_empty() {
             self.say(
                 format!("{} says the opposite and went off.", off.join(", ")),
@@ -743,6 +762,23 @@ impl App {
                 KeyCode::Char('c') if ctrl => self.quit = true,
                 KeyCode::Char('n' | 'N' | 'q') | KeyCode::Esc => {}
                 _ => self.dialog = Some(Dialog::Leave),
+            },
+            // Enter does not do it: it is pressed too easily.
+            Dialog::Sure {
+                id,
+                title,
+                question,
+            } => match key.code {
+                KeyCode::Char('y' | 'Y') => self.switch_on(&id),
+                KeyCode::Char('n' | 'N' | 'q') | KeyCode::Esc => {}
+                KeyCode::Char('c') if ctrl => {}
+                _ => {
+                    self.dialog = Some(Dialog::Sure {
+                        id,
+                        title,
+                        question,
+                    })
+                }
             },
             Dialog::Input {
                 title,

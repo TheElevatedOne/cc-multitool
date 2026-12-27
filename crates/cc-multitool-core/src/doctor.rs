@@ -37,20 +37,26 @@ pub fn check(system: &System) -> Result<Vec<Finding>> {
     use Level::*;
     let paths = &system.paths;
     let mut out = Vec::new();
-    let commands = system.on.keys().any(|id| id.starts_with("command/"));
+    let needed = system
+        .on
+        .keys()
+        .filter_map(|id| id.strip_prefix("command/"))
+        .map(|name| (plugins::about(name).needs, name))
+        .max();
     match plugins::version(paths) {
         None => out.push(finding(
             Bad,
             "Claude Code was not found: install it from https://claude.com/claude-code",
         )),
-        Some(have) if commands && have < plugins::NEEDS => out.push(finding(
-            Bad,
-            format!(
-                "Claude Code {}.{}.{} is too old for the commands: run `claude update`",
-                have.0, have.1, have.2
+        Some((a, b, c)) => out.push(match needed {
+            Some((needs, name)) if (a, b, c) < needs => finding(
+                Bad,
+                format!(
+                    "Claude Code {a}.{b}.{c} is too old for the plugin {name}: run `claude update`"
+                ),
             ),
-        )),
-        Some((a, b, c)) => out.push(finding(Good, format!("Claude Code {a}.{b}.{c}"))),
+            _ => finding(Good, format!("Claude Code {a}.{b}.{c}")),
+        }),
     }
 
     let on = |kind: &str| system.on.keys().filter(|id| id.starts_with(kind)).count();
@@ -58,7 +64,7 @@ pub fn check(system: &System) -> Result<Vec<Finding>> {
     out.push(finding(
         Good,
         format!(
-            "{prefs} preferences, {} hooks, {} settings, {} skills and {} commands are on",
+            "{prefs} preferences, {} hooks, {} settings, {} skills and {} plugins are on",
             on("hook/"),
             on("setting/"),
             on("skill/"),

@@ -52,7 +52,7 @@ same() {
 }
 claude_d() { echo "$HOME/.claude/claude.d/$1.md"; }
 
-# Claude Code, for the commands /info and /clean.
+# Claude Code, for the plugins.
 mkdir "$dir/fake"
 if [ -n "$windows" ]; then
   printf '@"%s" "%s" claude %%*\r\n' "$(cygpath -w "$python")" "$(cygpath -w "$here/stand-ins.py")" > "$dir/fake/claude.cmd"
@@ -117,6 +117,49 @@ cc update --yes
 has "$dir/out" "Nothing to do"
 cc uninstall --purge --yes
 same "without Claude Code"
+
+echo "- plugins: a question, an old Claude Code, a new version"
+home plugins
+picture > "$dir/before"
+settings=$HOME/.claude/settings.json
+account() { printf '{"oauthAccount": {"organizationType": "%s", "hasExtraUsageEnabled": %s}}' "$1" "$2" > "$HOME/.claude.json"; }
+refuses enable command/helpers
+has "$dir/out" "Are you sure?"
+account claude_pro false
+refuses enable command/helpers
+gone "$settings"
+cc enable command/helpers --yes
+has "$settings" "helpers@cc-multitool"
+cc disable command/helpers
+account claude_max false
+cc enable command/helpers
+has "$settings" "helpers@cc-multitool"
+account claude_max true
+cc install --profile recommended --yes
+has "$dir/out" "Not switched on: Opus when Fable is used up"
+hasnt "$settings" "opus-after-fable"
+hasnt "$settings" "helpers@"
+account claude_max false
+PLAYED_VERSION=2.1.300
+export PLAYED_VERSION
+cc install --profile recommended --yes
+has "$dir/out" "too old for Opus when Fable is used up: 2.1.339 is needed"
+hasnt "$settings" "opus-after-fable"
+refuses doctor
+has "$dir/out" "too old for the plugin opus-after-fable"
+unset PLAYED_VERSION
+cc update --yes
+has "$settings" "opus-after-fable@cc-multitool"
+sed 's/"version": "1/"version": "0/' "$HOME/.claude/plugins/installed_plugins.json" > "$dir/old"
+cat "$dir/old" > "$HOME/.claude/plugins/installed_plugins.json"
+cc update --yes
+has "$dir/out" "Updating the plugin opus-after-fable"
+cc update --yes
+has "$dir/out" "Nothing to do"
+cc uninstall --purge --yes
+hasnt "$dir/out" "New sessions"
+rm "$HOME/.claude.json"
+same "plugins"
 
 echo "- a home that is in use"
 home used

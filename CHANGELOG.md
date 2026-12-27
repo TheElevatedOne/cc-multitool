@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.2.0
+
+- Added: *Opus when Fable is used up*. When the weekly limit of Fable is reached, Opus goes on at max effort in the middle
+  of the work, until the reset. On in the profiles *Recommended* and *TheElevatedOne*; asks first when usage credits are
+  switched on.
+- Added: `/helpers`. After `/helpers on` a session splits its work with up to 3 helpers in that project. No profile has it,
+  and the Pro, Free and unknown plans are asked before it is installed.
+- Changed: plugins that need a newer Claude Code wait for it, instead of failing. `cc-multitool update` adds them later.
+- Fixed: `cc-multitool update` gives Claude Code the new version of a plugin that is on. It kept the old one before.
+- Fixed: `cc-multitool uninstall` no longer ends with "New sessions of Claude Code use it".
+
 ## 0.1.0
 
 The first version.

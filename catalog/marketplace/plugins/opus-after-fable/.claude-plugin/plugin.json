@@ -1,0 +1,21 @@
+{
+  "name": "opus-after-fable",
+  "version": "1.0.0",
+  "description": "While the limit of Fable is used up, Opus goes on at max effort",
+  "userConfig": {
+    "model": {
+      "type": "string",
+      "title": "Model after Fable",
+      "description": "Who goes on while the limit of Fable is used up",
+      "default": "opus",
+      "options": ["opus", "sonnet", "haiku"]
+    },
+    "effort": {
+      "type": "string",
+      "title": "Effort after Fable",
+      "description": "How hard that model works",
+      "default": "max",
+      "options": ["low", "medium", "high", "xhigh", "max"]
+    }
+  }
+}

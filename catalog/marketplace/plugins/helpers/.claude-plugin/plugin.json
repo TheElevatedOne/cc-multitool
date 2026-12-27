@@ -1,0 +1,5 @@
+{
+  "name": "helpers",
+  "version": "1.0.0",
+  "description": "/helpers on lets a session split its work over several agents, in the projects you choose"
+}

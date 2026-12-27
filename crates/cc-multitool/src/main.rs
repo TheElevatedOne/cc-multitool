@@ -377,6 +377,13 @@ fn run(cli: Cli) -> Result<ExitCode> {
                 {
                     bail!("{}: {why}", item.title);
                 }
+                let sure = ask.yes || ask.dry_run || system.on.contains_key(id);
+                if let Some(question) = item.ask.as_ref().filter(|_| !sure)
+                    && !yes(&format!("{}: {question}", item.title), false)?
+                {
+                    println!("Nothing was changed.");
+                    return Ok(ExitCode::SUCCESS);
+                }
                 for other in system::turn_on(&mut wanted.on, &system.items, id, how) {
                     notes.push(format!(
                         "{other} says the opposite of {} and goes off.",
@@ -581,7 +588,7 @@ fn run(cli: Cli) -> Result<ExitCode> {
         }
         Some(Cmd::Uninstall { tools, purge, ask }) => {
             let plan = install::uninstall(&load()?, tools, purge)?;
-            carry_out(&paths, &plan, ask)
+            carry_out_until(&paths, &plan, ask, "Done.")
         }
         Some(Cmd::Completions { shell }) => {
             use clap_complete::Shell;
@@ -613,8 +620,32 @@ fn no_entry(id: &str) -> String {
     format!("there is no entry `{id}`; `cc-multitool list` shows them")
 }
 
+/// Asks a question in the terminal. Enter says what `usual` says.
+fn yes(question: &str, usual: bool) -> Result<bool> {
+    if !std::io::stdin().is_terminal() {
+        bail!("{question} Nobody is there to ask: use --yes");
+    }
+    print!("{question} {} ", if usual { "[Y/n]" } else { "[y/N]" });
+    std::io::stdout().flush()?;
+    let mut line = String::new();
+    std::io::stdin().read_line(&mut line)?;
+    Ok(match line.trim().to_lowercase().as_str() {
+        "" => usual,
+        answer => matches!(answer, "y" | "yes"),
+    })
+}
+
 /// Shows a plan, asks when it has to, and carries it out.
 fn carry_out(paths: &Paths, plan: &Plan, ask: Ask) -> Result<ExitCode> {
+    carry_out_until(
+        paths,
+        plan,
+        ask,
+        "Done. New sessions of Claude Code use it.",
+    )
+}
+
+fn carry_out_until(paths: &Paths, plan: &Plan, ask: Ask, end: &str) -> Result<ExitCode> {
     print!("{}", fmt::plan(plan));
     if plan.is_empty() {
         println!("Nothing to do.");
@@ -624,18 +655,9 @@ fn carry_out(paths: &Paths, plan: &Plan, ask: Ask) -> Result<ExitCode> {
         println!("Nothing was changed.");
         return Ok(ExitCode::SUCCESS);
     }
-    if !ask.yes {
-        if !std::io::stdin().is_terminal() {
-            bail!("nobody is there to ask: use --yes");
-        }
-        print!("Go on? [Y/n] ");
-        std::io::stdout().flush()?;
-        let mut line = String::new();
-        std::io::stdin().read_line(&mut line)?;
-        if !matches!(line.trim().to_lowercase().as_str(), "" | "y" | "yes") {
-            println!("Nothing was changed.");
-            return Ok(ExitCode::SUCCESS);
-        }
+    if !ask.yes && !yes("Go on?", true)? {
+        println!("Nothing was changed.");
+        return Ok(ExitCode::SUCCESS);
     }
     let report = install::run(paths, plan, &mut |what| {
         // Files by the dozen are not worth a line each.
@@ -650,7 +672,7 @@ fn carry_out(paths: &Paths, plan: &Plan, ask: Ask) -> Result<ExitCode> {
         eprintln!("Failed: {failed}");
     }
     if report.failed.is_empty() {
-        println!("Done. New sessions of Claude Code use it.");
+        println!("{end}");
         Ok(ExitCode::SUCCESS)
     } else {
         Ok(ExitCode::FAILURE)

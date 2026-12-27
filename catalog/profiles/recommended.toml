@@ -52,6 +52,7 @@ on = [
   "hook/rules-on-demand",
   "hook/project-memory",
   "hook/statusline",
+  "command/opus-after-fable",
   "setting/short-command-output",
   "setting/protected-keys",
   "skill/pause-work",

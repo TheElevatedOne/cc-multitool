@@ -7,6 +7,7 @@
 //! - [`system`]: what is installed now; [`install`]: how to get from there to what is wanted
 //! - [`hooks`]: what the program does when Claude Code calls it
 
+pub mod account;
 pub mod backup;
 pub mod catalog;
 pub mod claudemd;

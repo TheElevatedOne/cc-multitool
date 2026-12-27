@@ -114,7 +114,8 @@ impl System {
         }
     }
 
-    /// What is on with a profile, its configuration, and what of it cannot be had here.
+    /// What is on with a profile, its configuration, and what of it cannot be had here. What asks before it goes on
+    /// is left to the user.
     pub fn with_profile(&self, profile: &Profile) -> Result<(Selection, Config, Vec<String>)> {
         let config = profile.configured(&self.config)?;
         let items = items::all(&self.paths, &config, &self.manifest);
@@ -131,6 +132,13 @@ impl System {
                 Some(item) => {
                     if let Some(why) = item.blocked.as_ref().filter(|_| !on.contains_key(&id)) {
                         left_out.push(format!("{}: {why}", item.title));
+                    } else if let Some(question) =
+                        item.ask.as_ref().filter(|_| !self.on.contains_key(&id))
+                    {
+                        left_out.push(format!(
+                            "{}: {question} `cc-multitool enable {id}` or the menu switches it on.",
+                            item.title
+                        ));
                     } else {
                         turn_on(&mut on, &items, &id, load);
                     }
@@ -185,6 +193,43 @@ mod tests {
         item.conflicts = conflicts.iter().map(|c| c.to_string()).collect();
         item.requires = requires.iter().map(|c| c.to_string()).collect();
         item
+    }
+
+    #[test]
+    fn a_profile_does_not_answer_a_question() {
+        let dir = crate::files::testing::Dir::new();
+        let paths = Paths::of(dir.0.clone(), None);
+        let text = "title = \"x\"\non = [\"output/short-replies\", \"command/helpers\"]\n";
+        let profile = Profile::parse(text).unwrap();
+        let account = |plan: &str| {
+            let text = format!(r#"{{"oauthAccount": {{"organizationType": "{plan}"}}}}"#);
+            files::write(&paths.claude_json, text.as_bytes()).unwrap();
+            System::load(&paths).unwrap()
+        };
+        let (on, _, left_out) = account("claude_pro").with_profile(&profile).unwrap();
+        assert!(on.contains_key("output/short-replies") && !on.contains_key("command/helpers"));
+        assert!(left_out[0].contains("Are you sure?"), "{left_out:?}");
+        assert!(left_out[0].contains("cc-multitool enable command/helpers"));
+        // Said yes to before: it stays on.
+        let mut system = account("claude_pro");
+        system.on.insert("command/helpers".into(), None);
+        let (on, _, left_out) = system.with_profile(&profile).unwrap();
+        assert!(on.contains_key("command/helpers") && left_out.is_empty());
+        // Nothing to ask on a big plan.
+        let (on, _, left_out) = account("claude_max").with_profile(&profile).unwrap();
+        assert!(on.contains_key("command/helpers") && left_out.is_empty());
+    }
+
+    #[test]
+    fn no_profile_switches_on_several_agents() {
+        for profile in crate::catalog::profiles() {
+            let on = profile.selection().unwrap();
+            assert!(
+                on.iter().all(|(id, _)| id != "command/helpers"),
+                "{} has it",
+                profile.title
+            );
+        }
     }
 
     #[test]

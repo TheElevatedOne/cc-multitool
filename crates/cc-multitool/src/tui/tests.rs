@@ -168,6 +168,43 @@ fn an_entry_is_switched_with_what_belongs_to_it() {
 }
 
 #[test]
+fn what_uses_up_the_limits_asks_first() {
+    let home = Home::new();
+    let helpers = |app: &mut App| {
+        open_page(app, "skills");
+        let listed = app.listed();
+        let at = listed
+            .iter()
+            .position(|n| app.items[*n].id == "command/helpers");
+        app.go(at.unwrap(), true);
+    };
+    let is_on = |app: &App| app.on.contains_key("command/helpers");
+    let mut app = home.app();
+    helpers(&mut app);
+    assert!(!is_on(&app));
+    press(&mut app, " ");
+    let screen = drawn(&mut app, 100, 30);
+    assert!(!is_on(&app) && screen.contains("Are you sure?"), "{screen}");
+    // Enter and space are pressed too easily.
+    press(&mut app, "\n ");
+    assert!(!is_on(&app) && app.dialog.is_some());
+    press(&mut app, "n");
+    assert!(!is_on(&app) && app.dialog.is_none());
+    press(&mut app, " y");
+    assert!(is_on(&app) && app.dialog.is_none());
+    press(&mut app, " ");
+    assert!(!is_on(&app) && app.dialog.is_none());
+
+    // On a big plan there is no question.
+    let account = r#"{"oauthAccount": {"organizationType": "claude_max"}}"#;
+    std::fs::write(home.0.join(".claude.json"), account).unwrap();
+    let mut app = home.app();
+    helpers(&mut app);
+    press(&mut app, " ");
+    assert!(is_on(&app) && app.dialog.is_none());
+}
+
+#[test]
 fn a_detail_brings_what_waited_for_it() {
     let home = Home::new();
     let mut app = home.app();

@@ -38,12 +38,14 @@ def save(path, value):
 
 def claude(args):
     if args == ["--version"]:
-        print("2.1.358 (Claude Code)")
+        print(os.environ.get("PLAYED_VERSION", "2.1.358"), "(Claude Code)")
         return
     config = os.path.join(HOME, ".claude")
     known_file = os.path.join(config, "plugins/known_marketplaces.json")
     settings_file = os.path.join(config, "settings.json")
+    copies_file = os.path.join(config, "plugins/installed_plugins.json")
     known = load(known_file, {})
+    copies = load(copies_file, {"version": 2, "plugins": {}})
     settings = load(settings_file, {})
     plugins = settings.setdefault("enabledPlugins", {})
     match args:
@@ -56,20 +58,28 @@ def claude(args):
             del known[name]
             save(known_file, known)
             if not known:
-                # The real one leaves the empty file behind; here it would hide what the installer leaves.
+                # The real one leaves the empty files behind; here they would hide what the installer leaves.
+                assert not copies["plugins"]
                 os.remove(known_file)
+                os.remove(copies_file)
                 os.rmdir(os.path.dirname(known_file))
         case ["plugin", "list", "--json"]:
             print(json.dumps([{"id": plugin, "enabled": on} for plugin, on in plugins.items()]))
-        case ["plugin", "install" | "enable", plugin]:
+        case ["plugin", "install" | "enable" | "update" as what, plugin]:
             name, marketplace = plugin.split("@")
-            source = os.path.join(known[marketplace], "plugins", name, ".claude-plugin/plugin.json")
-            assert load(source, None)["name"] == name
-            plugins[plugin] = True
-            save(settings_file, settings)
+            source = load(os.path.join(known[marketplace], "plugins", name, ".claude-plugin/plugin.json"), None)
+            assert source["name"] == name
+            assert what != "update" or plugin in copies["plugins"]
+            copies["plugins"][plugin] = [{"scope": "user", "version": source["version"]}]
+            save(copies_file, copies)
+            if what != "update":
+                plugins[plugin] = True
+                save(settings_file, settings)
         case ["plugin", "uninstall", plugin]:
             del plugins[plugin]
+            del copies["plugins"][plugin]
             save(settings_file, settings)
+            save(copies_file, copies)
         case _:
             sys.exit(f"claude {' '.join(args)}: nobody taught me that")
 

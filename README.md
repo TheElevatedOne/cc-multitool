@@ -21,6 +21,8 @@ and switch off again.
   - [Profiles](#profiles)
   - [Without the menu](#without-the-menu)
 - **[What there is to choose](#what-there-is-to-choose)**
+  - [Opus when Fable is used up](#opus-when-fable-is-used-up)
+  - [Several agents](#several-agents)
 - **[How preferences work](#how-preferences-work)**
   - [Files of your own](#files-of-your-own)
   - [Claude adds new ones](#claude-adds-new-ones)
@@ -37,12 +39,16 @@ and switch off again.
   what each one costs; the profile *Recommended* needs about 3,300 tokens per session.
 - **Limits that pause instead of cutting off**: at 95 % of the 5-hour limit a session writes down where it stands and
   stops, and it goes on by itself after the reset. A share of the weekly limit can be kept free too.
+- **Opus when Fable is used up**: Fable has a weekly limit of its own. When it is reached, Opus goes on at max effort in
+  the middle of the work, and Fable answers again after the reset. [More](#opus-when-fable-is-used-up)
+- **Several agents where you want them**: after `/helpers on` a session splits its work with up to 3 helpers in that
+  project. Off in every profile, and small plans are asked first. [More](#several-agents)
 - **Rules that hold in long sessions**: the most important ones are sent again every 50,000 tokens.
 - **Memory per project**: what is planned, done and known lies in the project itself and is there when a session starts.
 - **Yours to extend**: drop a file into `claude.d` and it appears in the menu. An existing `CLAUDE.md` can be taken
   apart into such files, and Claude writes new ones when you ask for the same thing again and again.
 - **Skills and commands**: releases, READMEs, Arch packages, ports of Windows tools, mods for Unity, Unreal and other
-  engines, `/info` and `/clean`.
+  engines, `/info`, `/clean` and `/helpers`.
 - **Programs**: installs [CC Manager](https://github.com/TheElevatedOne/cc-manager) (all sessions in one terminal) and
   [cc-hw](https://github.com/TheElevatedOne/claude-hw-sharing) (sessions share RAM, CPU and GPU) without root and
   without questions.
@@ -51,8 +57,9 @@ and switch off again.
 ## Requirements
 
 - Linux (x86_64 or arm64), macOS (Apple Silicon or Intel) or Windows (x86_64)
-- [Claude Code](https://code.claude.com), for `/info` and `/clean` in version 2.1.287 or newer. It can also be installed
-  later: `cc-multitool update` then adds what waited for it (the two commands and cc-hw)
+- [Claude Code](https://code.claude.com). `/info` and `/clean` need version 2.1.287 or newer, `/helpers` 2.1.299, *Opus
+  when Fable is used up* 2.1.339. It can also be installed or updated later: `cc-multitool update` then adds what waited
+  for it (the plugins and cc-hw)
 - For CC Manager: tmux 3.4 or newer. If it is missing, it is installed where that needs no password; otherwise you are
   told the command
 
@@ -103,7 +110,8 @@ make
 sudo make install
 ```
 
-`make install` installs to `/usr/local`; set `PREFIX` and `DESTDIR` for another place.
+`make install` installs to `/usr/local`; set `PREFIX` and `DESTDIR` for another place. `make test`, `make roundtrip` and
+`make plugins` run the tests; the last one needs Claude Code.
 
 ## Usage
 
@@ -175,12 +183,46 @@ cc-multitool uninstall                         # --tools: the programs too, --pu
 | Searching | Code, the web, products and prices, browser and logins |
 | Desktop control | Never takes the focus, Hyprland, windows without a screen, keeps away from your programs, warns before games and full screen, latest screenshot |
 | System management | Never shuts down, keys and passwords, devices are read-only, backs up configuration files, installs nothing system-wide, shares the computer, big files, cleans up after its work |
-| Guards and hooks | Weekly limit, 5-hour limit, rules reminder, rules in resumed sessions, preferences when needed, project memory, GitHub only through `gh`, phone messages on the desktop, clean temporary files, MCP servers from one file, trust your projects, status line |
+| Guards and hooks | Weekly limit, 5-hour limit, rules reminder, rules in resumed sessions, preferences when needed, project memory, GitHub only through `gh`, phone messages on the desktop, clean temporary files, MCP servers from one file, trust your projects, status line, Opus when Fable is used up |
 | Claude Code settings | Concise output style, shorter command output, protected keys, no Claude in commits, no automatic memory, later compaction, conversations kept for a year, Remote Control, messages on the phone, quiet terminal, no tips |
-| Commands and skills | `/info`, `/clean`; skills for releases, READMEs, GitHub, Arch packages, polishing a project, pausing work, learning preferences, rewriting an application, porting a device tool to Linux, and mods for Unity (BepInEx, MelonLoader), Unreal and other engines |
+| Commands and skills | `/info`, `/clean`, `/helpers`; skills for releases, READMEs, GitHub, Arch packages, polishing a project, pausing work, learning preferences, rewriting an application, porting a device tool to Linux, and mods for Unity (BepInEx, MelonLoader), Unreal and other engines |
 | Programs | CC Manager, its manager session, cc-hw |
 
-The hooks are part of the program: no bash, jq or Python is needed, on Windows either.
+The hooks are part of the program: no bash, jq or Python is needed, on Windows either. The commands and *Opus when Fable
+is used up* are plugins that run in Claude Code itself.
+
+### Opus when Fable is used up
+
+Fable has a weekly limit of its own. When it is reached, Claude Code stops until the reset, although the other models
+still have room. With this entry, every request to Fable goes to Opus at max effort until then:
+
+- in the middle of the work, in every session, for the agents of a session and for the summary of a long conversation
+- one line in the chat says so, and after the reset Fable answers again
+- the session stays a Fable session and your settings are not touched, so other sessions are not disturbed
+
+The 5-hour and the weekly limit hold for all models, so a session still pauses there. Another model or effort: `/config`
+in Claude Code. The entry is on in the profiles *Recommended* and *TheElevatedOne*. If usage credits are switched on in
+your account, it asks first, because Fable can go on with them.
+
+### Several agents
+
+`/helpers on` lets the sessions of a project split their work: the session itself and up to 3 helpers at the same time,
+with the same model and effort. That pays when parts need not wait for each other. In game modding, for example, one runs
+the game and writes the log, one reads the log while it grows and already fixes, and one does something else.
+
+| Command | What it does |
+| --- | --- |
+| `/helpers on` | Allows 3 helpers in this project, for every session, until it is switched off |
+| `/helpers 2` | Allows 2 (or 1) |
+| `/helpers off` | One session works alone again |
+| `/helpers` | Shows whether it is on, and who is working |
+
+A fourth helper is refused, and helpers cannot start helpers. The session puts the parts together, tests, commits, and is
+the only one that talks to you.
+
+This uses up your limits up to four times as fast. So no profile switches it on: you do it on the page *Commands and
+skills* or with `cc-multitool enable command/helpers`. On the Pro and Free plan, and when the plan is not known, it asks
+whether you are sure.
 
 ## How preferences work
 
@@ -268,13 +310,14 @@ Your details and the numbers the hooks work with are in `~/.config/cc-multitool/
 | `~/.local/bin/` | The program, if no package manager has installed it, and the programs you have chosen |
 | `~/.config/cc-multitool/` | The configuration |
 | `~/.local/state/cc-multitool/` | What was installed, and backups; `cc-multitool list backups` |
-| `~/.local/share/cc-multitool/` | The plugins with `/info` and `/clean`, entered into Claude Code with `claude plugin` |
+| `~/.local/share/cc-multitool/` | The plugins, entered into Claude Code with `claude plugin` |
 
 On Windows the last three are in `%APPDATA%` and `%LOCALAPPDATA%`. If `CLAUDE_CONFIG_DIR` is set, that is used instead
 of `~/.claude`.
 
 The program itself connects to GitHub for the programs you choose, and the usage guards ask Claude's own usage
-endpoint with the login of Claude Code. Nothing else is sent anywhere.
+endpoint with the login of Claude Code. Your plan, and whether usage credits are on, are read from the files of Claude
+Code. Nothing else is sent anywhere.
 
 ## Limitations
 
@@ -285,6 +328,10 @@ endpoint with the login of Claude Code. Nothing else is sent anywhere.
 - CC Manager runs on Windows in WSL, cc-hw only on Linux. For arm64 Linux there is no download of either.
 - The usage endpoint is not documented by Anthropic and may change. The guards then use the numbers Claude Code gives
   the status line, so leave that on.
+- *Opus when Fable is used up* was tested on a Max plan without usage credits. With credits, Claude Code asks a question
+  of its own when the limit is reached; how both work together is not tested. `/btw` still asks Fable, so it has to wait.
+  A summary that Opus writes in place of Fable is shown in the chat.
+- The question before `/helpers` was tested with made-up Pro, Free, Max and Ultra accounts.
 - The token numbers are estimates: characters divided by a fixed number.
 
 ## License

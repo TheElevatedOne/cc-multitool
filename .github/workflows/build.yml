@@ -1,6 +1,7 @@
 # Checks cc-multitool on Arch Linux and builds it for Linux (static, x86_64 and arm64), macOS (Apple Silicon and Intel)
 # and Windows. Everywhere the unit tests run, and tests/roundtrip.sh installs, changes and removes everything in home
-# directories of its own. Then the install scripts fetch the finished archives from a server on the same computer.
+# directories of its own. Claude Code itself checks the plugins and runs their tests. Then the install scripts fetch
+# the finished archives from a server on the same computer.
 # Pushing a tag such as 0.1.0 also publishes a GitHub release with all of these; the Linux tarballs are what the
 # cc-multitool-bin AUR package downloads. The release notes are the tag's section in CHANGELOG.md.
 name: Build
@@ -42,6 +43,19 @@ jobs:
             echo "::error::CHANGELOG.md has no \"## $version\" section"
             exit 1
           fi
+
+  plugins:
+    name: Plugins in Claude Code
+    needs: version
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Claude Code
+        run: npm install --global @anthropic-ai/claude-code
+
+      - name: Check and test the plugins
+        run: tests/plugins.sh
 
   check:
     name: Check (Arch Linux)
@@ -241,7 +255,7 @@ jobs:
 
   release:
     name: Publish release
-    needs: [version, check, linux, macos, windows]
+    needs: [version, plugins, check, linux, macos, windows]
     if: github.ref_type == 'tag'
     runs-on: ubuntu-24.04
     permissions:

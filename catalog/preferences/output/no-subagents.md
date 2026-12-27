@@ -6,4 +6,5 @@ order: 30
 ---
 # Subagents
 
-- Start none unless I ask for it: each one begins without what you know and reads everything again.
+- Start none unless I ask for it, or have switched on `/helpers` in this project: each one begins without what you know and
+  reads everything again.

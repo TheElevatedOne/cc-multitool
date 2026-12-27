@@ -8,13 +8,25 @@
       "name": "clean",
       "source": "./plugins/clean",
       "description": "/clean empties the screen and keeps the conversation",
-      "version": "1.0.1"
+      "version": "1.0.2"
+    },
+    {
+      "name": "helpers",
+      "source": "./plugins/helpers",
+      "description": "/helpers on lets a session split its work over several agents, in the projects you choose",
+      "version": "1.0.0"
     },
     {
       "name": "info",
       "source": "./plugins/info",
       "description": "/info saves something to memory, or hands it over while Claude works",
       "version": "1.1.0"
+    },
+    {
+      "name": "opus-after-fable",
+      "source": "./plugins/opus-after-fable",
+      "description": "While the limit of Fable is used up, Opus goes on at max effort",
+      "version": "1.0.0"
     }
   ]
 }

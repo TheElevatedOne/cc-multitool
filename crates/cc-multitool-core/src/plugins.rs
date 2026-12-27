@@ -1,7 +1,7 @@
-//! The commands `/info` and `/clean`: plugins from a marketplace that lies in the data directory.
-//! Claude Code itself enters and removes them.
+//! The plugins, such as the commands `/info` and `/clean`. They come from a marketplace that lies in the
+//! data directory. Claude Code itself enters and removes them.
 
-use crate::{catalog, files, paths::Paths, paths::which, settings};
+use crate::{account::Doubt, catalog, files, header, paths::Paths, paths::which, settings};
 use anyhow::{Context, Result, bail};
 use serde_json::Value;
 use std::{
@@ -12,15 +12,25 @@ use std::{
 /// The name of the marketplace: `info@cc-multitool`.
 pub const MARKETPLACE: &str = "cc-multitool";
 
-/// The first version of Claude Code whose plugins can bring a command of this kind.
-pub const NEEDS: (u32, u32, u32) = (2, 1, 287);
+pub type Version = (u32, u32, u32);
+
+/// The first version of Claude Code whose plugins can bring a command. A plugin that needs a newer one says so.
+const NEEDS: Version = (2, 1, 287);
 
 pub struct About {
+    pub title: String,
+    pub page: Option<String>,
     pub summary: String,
     pub text: String,
+    pub version: String,
+    /// The first version of Claude Code it works with.
+    pub needs: Version,
+    /// The question it asks before it goes on, and whom it asks.
+    pub ask: Option<(Doubt, String)>,
 }
 
-/// What the catalogue says about a command.
+/// What the catalogue says about a plugin. Its README can begin with a header: `title`, `page`, `claude` (the version it
+/// needs), `ask` with `question`. Without one it is a command and has its name.
 pub fn about(name: &str) -> About {
     let files = catalog::files_below(&format!("marketplace/plugins/{name}"));
     let read = |path: &str| {
@@ -32,9 +42,21 @@ pub fn about(name: &str) -> About {
     };
     let plugin: Value =
         serde_json::from_str(read(".claude-plugin/plugin.json")).unwrap_or_default();
+    let (header, text) = header::split(read("README.md"));
+    let own = |key: &str| plugin[key].as_str().unwrap_or("").to_string();
     About {
-        summary: plugin["description"].as_str().unwrap_or("").to_string(),
-        text: read("README.md").trim().to_string(),
+        title: header
+            .get("title")
+            .map_or_else(|| format!("/{name}"), str::to_string),
+        page: header.get("page").map(str::to_string),
+        summary: own("description"),
+        text: text.trim().to_string(),
+        version: own("version"),
+        needs: header.get("claude").and_then(numbers).unwrap_or(NEEDS),
+        ask: header
+            .get("ask")
+            .and_then(Doubt::parse)
+            .zip(header.get("question").map(str::to_string)),
     }
 }
 
@@ -81,7 +103,7 @@ pub fn claude(paths: &Paths) -> Option<PathBuf> {
 }
 
 /// The version of Claude Code.
-pub fn version(paths: &Paths) -> Option<(u32, u32, u32)> {
+pub fn version(paths: &Paths) -> Option<Version> {
     let out = Command::new(claude(paths)?)
         .arg("--version")
         .stdin(Stdio::null())
@@ -92,7 +114,7 @@ pub fn version(paths: &Paths) -> Option<(u32, u32, u32)> {
 }
 
 /// `2.1.358 (Claude Code)` → (2, 1, 358).
-pub fn numbers(text: &str) -> Option<(u32, u32, u32)> {
+pub fn numbers(text: &str) -> Option<Version> {
     let mut parts = text
         .split(|c: char| !c.is_ascii_digit())
         .filter(|p| !p.is_empty())
@@ -106,7 +128,7 @@ pub fn numbers(text: &str) -> Option<(u32, u32, u32)> {
 
 fn run(paths: &Paths, args: &[&str]) -> Result<String> {
     let claude = claude(paths).context(
-        "Claude Code was not found. Install it, then run `cc-multitool update` to add the commands",
+        "Claude Code was not found. Install it, then run `cc-multitool update` to add the plugins",
     )?;
     let done = Command::new(claude)
         .arg("plugin")
@@ -135,14 +157,23 @@ fn listed(paths: &Paths, args: &[&str], key: &str, name: &str) -> bool {
         .is_some_and(|list| list.iter().any(|entry| entry[key] == name))
 }
 
-/// Switches a command on. The files of the marketplace are there already.
+/// The version of a plugin that Claude Code has made its copy of.
+pub fn copied(paths: &Paths, name: &str) -> Option<String> {
+    let text = files::read(&paths.claude.join("plugins/installed_plugins.json"))?;
+    let list: Value = serde_json::from_str(&text).ok()?;
+    list["plugins"][format!("{name}@{MARKETPLACE}")][0]["version"]
+        .as_str()
+        .map(str::to_string)
+}
+
+/// Lets Claude Code take over the new version of a plugin that is on.
+pub fn renew(paths: &Paths, name: &str) -> Result<()> {
+    run(paths, &["update", &format!("{name}@{MARKETPLACE}")])?;
+    Ok(())
+}
+
+/// Switches a plugin on. The files of the marketplace are there already.
 pub fn add(paths: &Paths, name: &str) -> Result<()> {
-    if let Some(have) = version(paths)
-        && have < NEEDS
-    {
-        let (a, b, c) = NEEDS;
-        bail!("/{name} needs Claude Code {a}.{b}.{c} or newer: run `claude update`");
-    }
     if !listed(
         paths,
         &["marketplace", "list", "--json"],
@@ -162,7 +193,7 @@ pub fn add(paths: &Paths, name: &str) -> Result<()> {
     Ok(())
 }
 
-/// Switches a command off, and forgets the marketplace with the last one.
+/// Switches a plugin off, and forgets the marketplace with the last one.
 pub fn remove(paths: &Paths, name: &str, last: bool) -> Result<()> {
     run(paths, &["uninstall", &format!("{name}@{MARKETPLACE}")])?;
     if last {
@@ -198,7 +229,55 @@ mod tests {
     fn versions_are_compared_by_their_numbers() {
         assert_eq!(numbers("2.1.358 (Claude Code)"), Some((2, 1, 358)));
         assert!(numbers("2.1.99").unwrap() < NEEDS && numbers("3.0").unwrap() > NEEDS);
+        assert_eq!(numbers("2.1.339"), Some((2, 1, 339)));
         assert_eq!(numbers("none"), None);
+    }
+
+    #[test]
+    fn every_plugin_says_what_it_is() {
+        for name in catalog::commands() {
+            let about = about(&name);
+            assert!(
+                !about.summary.is_empty() && about.text.len() > 100,
+                "{name}"
+            );
+            assert!(
+                !about.text.starts_with("---"),
+                "{name}: the header is no text"
+            );
+            assert!(numbers(&about.version).is_some(), "{name}");
+        }
+        let info = about("info");
+        assert_eq!(
+            (info.title.as_str(), info.page, info.needs),
+            ("/info", None, NEEDS)
+        );
+        let opus = about("opus-after-fable");
+        assert_eq!(opus.page.as_deref(), Some("hooks"));
+        assert!(opus.needs > NEEDS);
+        assert_eq!(opus.ask.unwrap().0, Doubt::Credits);
+        assert_eq!(about("helpers").ask.unwrap().0, Doubt::Plan);
+    }
+
+    #[test]
+    fn the_marketplace_lists_every_plugin_with_its_version() {
+        let files = catalog::files_below("marketplace/.claude-plugin");
+        let list: Value = serde_json::from_slice(files[0].1).unwrap();
+        let listed: Vec<[&str; 3]> = list["plugins"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|p| ["name", "version", "description"].map(|key| p[key].as_str().unwrap()))
+            .collect();
+        let have: Vec<_> = catalog::commands()
+            .into_iter()
+            .map(|name| (about(&name), name))
+            .collect();
+        let have: Vec<_> = have
+            .iter()
+            .map(|(about, name)| [name.as_str(), &about.version, &about.summary])
+            .collect();
+        assert_eq!(listed, have);
     }
 
     #[test]

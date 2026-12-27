@@ -1,6 +1,7 @@
 //! Everything that can be switched on, as the menu and the command line show it.
 
 use crate::{
+    account::Account,
     catalog,
     config::Config,
     details, header, hooks,
@@ -63,6 +64,8 @@ pub struct Item {
     pub blocked: Option<String>,
     /// What to know before switching it on.
     pub hint: Option<String>,
+    /// The question to say yes to before it goes on, with this account. No profile switches it on then.
+    pub ask: Option<String>,
     pub conflicts: Vec<String>,
     /// What has to be on for it.
     pub requires: Vec<String>,
@@ -152,6 +155,7 @@ fn of_preference(pref: &Preference, config: &Config) -> Item {
         repeat: pref.repeat,
         blocked,
         hint,
+        ask: None,
         conflicts: pref.conflicts.clone(),
         requires: pref.requires.clone(),
         tokens: pref.tokens(),
@@ -185,6 +189,7 @@ pub(crate) fn plain(
         repeat: false,
         blocked: None,
         hint: None,
+        ask: None,
         conflicts: Vec::new(),
         requires: Vec::new(),
         tokens: 0,
@@ -238,16 +243,21 @@ pub fn all(paths: &Paths, config: &Config, manifest: &Manifest) -> Vec<Item> {
             .collect();
         out.push(item);
     }
+    let account = Account::load(paths);
     for name in catalog::commands() {
         let about = plugins::about(&name);
         let mut item = plain(
             Kind::Command,
-            SKILLS,
+            about.page.as_deref().unwrap_or(SKILLS),
             format!("command/{name}"),
-            &format!("/{name}"),
+            &about.title,
             &about.summary,
             about.text,
         );
+        item.ask = about
+            .ask
+            .filter(|(doubt, _)| account.asks(*doubt))
+            .map(|(_, question)| question);
         if let Some(other) = plugins::same_name(paths, &name) {
             item.blocked = Some(format!("The plugin {other} has this command already."));
         }

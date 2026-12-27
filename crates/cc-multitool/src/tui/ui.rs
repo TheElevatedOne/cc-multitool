@@ -792,6 +792,7 @@ fn footer(frame: &mut Frame, area: Rect, app: &App) {
             &[("enter", "done"), ("esc", "cancel"), ("ctrl+u", "clear")]
         }
         (Some(Dialog::Leave), _) => &[("y", "leave"), ("n", "stay")],
+        (Some(Dialog::Sure { .. }), _) => &[("y", "switch it on"), ("n", "leave it off")],
         (Some(Dialog::Help), _) => &[("any key", "back")],
         (_, View::Main(_)) => &[
             ("↑↓", "move"),
@@ -881,6 +882,9 @@ fn dialog(frame: &mut Frame, body: Rect, app: &App) {
                 Style::new(),
             ),
         ),
+        Some(Dialog::Sure {
+            title, question, ..
+        }) => (title.clone(), wrapped(question, max, Style::new())),
         Some(Dialog::Input {
             title,
             help,

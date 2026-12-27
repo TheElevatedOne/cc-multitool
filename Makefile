@@ -10,7 +10,7 @@ CARGO ?= cargo
 bin = target/release/cc-multitool
 share = $(DESTDIR)$(PREFIX)/share
 
-.PHONY: build test roundtrip completions private install uninstall clean
+.PHONY: build test plugins roundtrip completions private install uninstall clean
 
 build:
 	$(CARGO) build --release --locked
@@ -20,6 +20,10 @@ test:
 
 roundtrip: build
 	tests/roundtrip.sh $(bin)
+
+# Lets Claude Code check the plugins of the catalogue and run their tests.
+plugins:
+	tests/plugins.sh
 
 # Regenerate the completion scripts after changing the command line.
 completions: build

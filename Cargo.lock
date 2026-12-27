@@ -232,7 +232,7 @@ dependencies = [
 
 [[package]]
 name = "cc-multitool"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "cc-multitool-core",
@@ -247,7 +247,7 @@ dependencies = [
 
 [[package]]
 name = "cc-multitool-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "chrono",

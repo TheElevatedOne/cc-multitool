@@ -1,5 +1,6 @@
 {
   "name": "clean",
-  "version": "1.0.1",
-  "description": "/clean empties the screen and keeps the conversation"
+  "version": "1.0.2",
+  "description": "/clean empties the screen and keeps the conversation",
+  "types": "./types/index.d.ts"
 }
