@@ -42,13 +42,34 @@ pub fn write(path: &Path, content: &[u8]) -> Result<bool> {
         if let Ok(old) = fs::metadata(&path) {
             fs::set_permissions(&next, old.permissions())?;
         }
-        fs::rename(&next, &path)
+        fs::rename(&next, &path).or_else(|error| {
+            if move_away(&path) {
+                fs::rename(&next, &path)
+            } else {
+                Err(error)
+            }
+        })
     })();
     if done.is_err() {
         let _ = fs::remove_file(&next);
     }
     done.with_context(|| format!("cannot write {}", path.display()))?;
     Ok(true)
+}
+
+/// Windows neither replaces nor removes a program that runs, but it can be moved: to the temporary
+/// directory, or aside when that is on another drive.
+#[cfg(windows)]
+fn move_away(path: &Path) -> bool {
+    let name = path.file_name().unwrap_or_default().to_string_lossy();
+    let name = format!("{name}.{}-{}.old", now(), std::process::id());
+    fs::rename(path, std::env::temp_dir().join(&name)).is_ok()
+        || fs::rename(path, path.with_file_name(name)).is_ok()
+}
+
+#[cfg(not(windows))]
+fn move_away(_path: &Path) -> bool {
+    false
 }
 
 #[cfg(unix)]
@@ -66,7 +87,9 @@ pub fn make_program(_path: &Path) -> Result<()> {
 /// Removes a file, and then the directories above it that are empty, up to `stop`.
 pub fn remove(path: &Path, stop: &Path) -> Result<()> {
     if path.symlink_metadata().is_ok() {
-        fs::remove_file(path).with_context(|| format!("cannot remove {}", path.display()))?;
+        fs::remove_file(path)
+            .or_else(|error| if move_away(path) { Ok(()) } else { Err(error) })
+            .with_context(|| format!("cannot remove {}", path.display()))?;
     }
     let mut dir = path.parent();
     while let Some(now) = dir {

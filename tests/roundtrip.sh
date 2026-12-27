@@ -5,7 +5,8 @@
 #
 #   tests/roundtrip.sh [path/to/cc-multitool]
 #
-# Needs python3 (3.10 or newer). The programs (CC Manager, cc-hw) are tried only where they are not installed already.
+# Needs python3 (3.10 or newer). The programs (CC Manager, cc-hw) are tried only where there is a download and they are
+# not installed already.
 set -eu
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -90,6 +91,15 @@ for profile in recommended minimal theelevatedone empty; do
   rm -f "$HOME/calls"
   same "$profile"
 done
+
+echo "- the installed program removes itself"
+home itself
+picture > "$dir/before"
+cc install --profile minimal --yes
+for own in "$HOME"/.local/bin/cc-multitool*; do
+  "$own" uninstall --purge --yes > "$dir/out" 2>&1 < /dev/null || fail "uninstalling itself"
+done
+same "the program itself"
 
 echo "- before Claude Code is installed"
 home without
@@ -223,11 +233,12 @@ printf '{\n  "model": "opus",\n  "hooks": {"Stop": [{"hooks": [{"type": "command
   > "$HOME/.claude/settings.json"
 same "the home in use"
 
-if [ -n "$windows" ] || command -v cc-manager > /dev/null || command -v cc-hw > /dev/null; then
+home tools
+cc list tools
+if grep -q '^ *- *tool/cc-manager ' "$dir/out" || command -v cc-manager > /dev/null || command -v cc-hw > /dev/null; then
   echo "- the programs: skipped here"
 else
   echo "- the programs"
-  home tools
   picture > "$dir/before"
   cc enable tool/cc-manager-service --yes
   [ "$("$HOME/.local/bin/cc-manager" --version)" = "cc-manager 1.0.0" ] || fail "cc-manager 1.0.0"
